@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="24dp"
+    android:paddingTop="12dp">
+
+    <TextView
+        android:id="@+id/silenceScope"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textAppearance="?attr/textAppearanceBodyMedium" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/editor_silence_level"
+        android:layout_marginTop="12dp"
+        android:textAppearance="@style/TextAppearance.Umd.Label" />
+    <com.google.android.material.slider.Slider
+        android:id="@+id/levelSlider"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:contentDescription="@string/editor_silence_level"
+        android:stepSize="1"
+        android:value="-38"
+        android:valueFrom="-60"
+        android:valueTo="-15" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/editor_silence_length"
+        android:textAppearance="@style/TextAppearance.Umd.Label" />
+    <com.google.android.material.slider.Slider
+        android:id="@+id/lengthSlider"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:contentDescription="@string/editor_silence_length"
+        android:stepSize="0.1"
+        android:value="0.6"
+        android:valueFrom="0.2"
+        android:valueTo="3.0" />
+    <TextView
+        android:id="@+id/silenceResult"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textAppearance="?attr/textAppearanceTitleSmall" />
+</LinearLayout>

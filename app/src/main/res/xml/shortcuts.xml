@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_paste"
+        android:shortcutId="download_clipboard"
+        android:shortcutShortLabel="@string/shortcut_clipboard_short"
+        android:shortcutLongLabel="@string/shortcut_clipboard_long">
+        <intent
+            android:action="umd.action.DOWNLOAD_CLIPBOARD"
+            android:targetClass="com.example.universalmediainstaller.shortcut.QuickDownloadActivity"
+            android:targetPackage="com.example.universalmediainstaller" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_convert"
+        android:shortcutId="convert_file"
+        android:shortcutShortLabel="@string/shortcut_convert_short"
+        android:shortcutLongLabel="@string/shortcut_convert_long">
+        <intent
+            android:action="umd.action.CONVERT"
+            android:targetClass="com.example.universalmediainstaller.MainActivity"
+            android:targetPackage="com.example.universalmediainstaller" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_library"
+        android:shortcutId="library"
+        android:shortcutShortLabel="@string/tab_library"
+        android:shortcutLongLabel="@string/shortcut_library_long">
+        <intent
+            android:action="umd.action.LIBRARY"
+            android:targetClass="com.example.universalmediainstaller.MainActivity"
+            android:targetPackage="com.example.universalmediainstaller" />
+    </shortcut>
+</shortcuts>

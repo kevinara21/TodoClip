@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Android 8/9: finished files are written straight to Download/TodoClip (before the new name, to the second one) -->
+    <external-path name="todoclip" path="Download/TodoClip/" />
+    <external-path name="downloads" path="Download/UniversalMediaDownloader/" />
+    <cache-path name="cache" path="downloads/" />
+</paths>

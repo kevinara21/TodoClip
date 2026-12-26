@@ -1,0 +1,419 @@
+<resources>
+    <string name="app_name">TodoClip</string>
+
+    <!-- Tabs -->
+    <string name="tab_download">Descargar</string>
+    <string name="tab_convert">Convertir</string>
+    <string name="tab_library">Biblioteca</string>
+    <string name="tab_settings">Ajustes</string>
+
+    <!-- Download screen -->
+    <string name="download_title">Descargar</string>
+    <string name="engine_starting">Preparando el motor…</string>
+    <string name="engine_ready">Listo · YouTube, TikTok, Instagram, X y más de 1000 sitios</string>
+    <string name="engine_updating">Actualizando el motor…</string>
+    <string name="engine_error">El motor no pudo iniciar. Revisa Ajustes → Ver registro.</string>
+    <string name="url_hint">Pega un enlace</string>
+    <string name="url_helper">La vista previa aparece sola. También puedes compartir un enlace a esta app.</string>
+    <string name="paste">Pegar</string>
+    <string name="analyzing">Analizando…</string>
+    <string name="analyze_failed">No se pudo analizar el enlace</string>
+    <string name="thumbnail">Miniatura</string>
+    <string name="views">%1$s vistas</string>
+    <string name="label_quality">Calidad</string>
+    <string name="label_format">Formato</string>
+    <string name="format_video">%1$s · Video</string>
+    <string name="format_audio">%1$s · Solo audio</string>
+    <string name="format_gif">%1$s · Animación sin sonido</string>
+    <string name="quality_low">Menor tamaño</string>
+    <string name="quality_high">Mejor calidad</string>
+    <string name="more_options">Más opciones</string>
+    <string name="opt_thumbnail">Incluir portada</string>
+    <string name="opt_metadata">Incluir título y autor en el archivo</string>
+    <string name="opt_subtitles">Descargar subtítulos</string>
+    <string name="opt_sub_lang">Idioma de subtítulos</string>
+    <string name="opt_embed_subs">Insertar subtítulos en el video</string>
+    <string name="download">Descargar</string>
+    <string name="queue_title">Descargas</string>
+    <string name="queue_empty">Aquí verás el progreso de tus descargas.</string>
+    <string name="clear_finished">Limpiar terminadas</string>
+    <string name="error_invalid_url">Ingresa un enlace que empiece con http:// o https://</string>
+    <string name="clipboard_empty">No hay ningún enlace en el portapapeles.</string>
+    <string name="already_queued">Ese enlace ya se está descargando.</string>
+    <string name="added_to_queue">Agregado a descargas</string>
+
+    <!-- Convert screen -->
+    <string name="convert_subtitle">Cambia el formato, recorta, comprime, une, rota o crea GIFs.</string>
+    <string name="convert_pick">Elige un archivo</string>
+    <string name="convert_pick_hint">Uno o varios videos, audios o imágenes</string>
+    <string name="convert_unsupported">Ese archivo no es video, audio ni imagen.</string>
+    <string name="convert_change">toca para cambiar</string>
+    <string name="convert_what">¿Qué quieres hacer?</string>
+    <string name="convert_trim_optional">Recortar (opcional)</string>
+    <string name="convert_trim">Parte que quieres conservar</string>
+    <string name="convert_trim_value">%1$s – %2$s (%3$s)</string>
+    <string name="convert_start">Convertir</string>
+    <string name="convert_preparing">Preparando archivo…</string>
+    <string name="convert_running">Convirtiendo…</string>
+    <string name="convert_progress">Convirtiendo · %1$d%%</string>
+    <string name="convert_saving">Guardando…</string>
+    <string name="convert_saved">Guardado en tu biblioteca</string>
+    <string name="convert_done">Conversión lista</string>
+    <string name="convert_failed">No se pudo convertir</string>
+    <string name="convert_busy">Espera a que termine la conversión actual.</string>
+    <string name="convert_compress_hint">Quedará por debajo de %1$d MB · %2$s</string>
+    <string name="convert_mkv_hint">Solo cambia el contenedor: es instantáneo y no pierde calidad.</string>
+    <string name="convert_gif_hint">Los GIF largos pesan mucho; recorta unos segundos para que quede liviano.</string>
+    <string name="action_convert">Convertir</string>
+
+    <!-- Queue item -->
+    <string name="status_queued">En cola · %1$s</string>
+    <string name="status_connecting">Conectando…</string>
+    <string name="eta_left">quedan %1$s</string>
+    <string name="status_processing">Procesando con FFmpeg…</string>
+    <string name="status_paused">En pausa · %1$d%%</string>
+    <string name="status_completed">Guardado · %1$s</string>
+    <string name="status_failed">La descarga falló.</string>
+    <string name="status_canceled">Cancelado</string>
+    <string name="action_pause">Pausar</string>
+    <string name="action_resume">Reanudar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_retry">Reintentar</string>
+    <string name="action_open">Abrir</string>
+    <string name="action_remove">Quitar de la lista</string>
+
+    <!-- Library -->
+    <string name="library_info">%1$d archivos · %2$s · Descargas/%3$s</string>
+    <string name="search_files">Buscar archivos</string>
+    <string name="filter_hint">Mostrar</string>
+    <string name="filter_all">Todo</string>
+    <string name="filter_video">Videos</string>
+    <string name="filter_audio">Audio</string>
+    <string name="filter_gif">GIF</string>
+    <string name="library_empty_title">Tu biblioteca está vacía</string>
+    <string name="library_empty_body">Los archivos que descargues aparecerán aquí.</string>
+    <string name="library_no_match">Ningún archivo coincide</string>
+    <string name="go_download">Descargar algo</string>
+    <string name="more_actions">Más acciones</string>
+    <string name="share">Compartir</string>
+    <string name="delete">Eliminar</string>
+    <string name="delete_title">¿Eliminar archivo?</string>
+    <string name="delete_message">Se borrará \"%1$s\" de tu teléfono. No se puede deshacer.</string>
+    <string name="deleted">Archivo eliminado</string>
+    <string name="delete_failed">No se pudo eliminar el archivo.</string>
+    <string name="cancel">Cancelar</string>
+
+    <!-- Settings -->
+    <string name="section_appearance">Apariencia</string>
+    <string name="theme">Tema</string>
+    <string name="theme_system">Sistema</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="dynamic_colors">Usar los colores de mi fondo de pantalla</string>
+    <string name="section_downloads">Descargas</string>
+    <string name="clipboard_detection">Pegar enlaces copiados automáticamente</string>
+    <string name="clipboard_detection_desc">Al abrir la app, el enlace que copiaste se pega solo y el campo cambia de color.</string>
+    <string name="save_location">Los archivos se guardan en Descargas/%1$s</string>
+    <string name="section_engine">Motor de descarga</string>
+    <string name="engine_version">Versión de yt-dlp: %1$s</string>
+    <string name="auto_update">Actualizar automáticamente (una vez al día)</string>
+    <string name="update_now">Actualizar</string>
+    <string name="updating">Actualizando…</string>
+    <string name="view_log">Ver registro</string>
+    <string name="log_empty">Todavía no hay actividad.</string>
+    <string name="close">Cerrar</string>
+    <string name="clear">Limpiar</string>
+    <string name="about">%1$s · versión %2$s</string>
+
+    <!-- Notifications -->
+    <string name="notif_preparing">Preparando descarga…</string>
+    <string name="notif_done">Descarga completa</string>
+    <string name="notif_failed">No se pudo descargar: %1$s</string>
+    <!-- Daily-use features -->
+    <string name="waiting_wifi">Esperando WiFi para descargar…</string>
+    <string name="chapters_saved">%1$d capítulos</string>
+    <string name="history">Historial</string>
+    <string name="history_empty">Aquí aparecerá todo lo que descargues.</string>
+    <string name="history_download_again">Descargar otra vez</string>
+    <string name="history_load">Abrir el enlace aquí</string>
+    <string name="history_remove">Quitar del historial</string>
+    <string name="clear_history">Borrar historial</string>
+    <string name="clear_history_message">Se borra la lista, no los archivos descargados.</string>
+    <string name="copy_link">Copiar enlace</string>
+    <string name="link_copied">Enlace copiado</string>
+    <string name="search">Buscar</string>
+    <string name="playlist_open">Ver la playlist completa</string>
+    <string name="playlist_choose">Elegir videos (%1$d)</string>
+    <string name="playlist_count">%1$d videos</string>
+    <string name="playlist_total">Duración total: %1$s</string>
+    <string name="playlist_added">%1$d agregados a descargas</string>
+    <string name="opt_chapters">Separar por capítulos</string>
+    <string name="opt_section">Descargar solo una parte</string>
+    <string name="share_label">Descargar con TodoClip</string>
+    <string name="share_no_link">No se encontró un enlace en lo que compartiste.</string>
+    <string name="quick_download_started">Descargando… mira el progreso en la notificación.</string>
+    <string name="tile_label">Descargar enlace</string>
+    <string name="shortcut_clipboard_short">Enlace copiado</string>
+    <string name="shortcut_clipboard_long">Descargar el enlace copiado</string>
+    <string name="shortcut_convert_short">Convertir</string>
+    <string name="shortcut_convert_long">Convertir un archivo</string>
+    <string name="shortcut_library_long">Abrir la biblioteca</string>
+    <string name="quick_share">Descarga directa al compartir</string>
+    <string name="quick_share_desc">Al compartir un enlace a la app se descarga al instante con tu último formato, sin abrir la pantalla.</string>
+    <string name="wifi_only">Descargar solo con WiFi</string>
+    <string name="organize_folders">Ordenar en carpetas por tipo</string>
+    <string name="organize_folders_desc">Videos, Música, GIF e Imágenes, dentro de la carpeta de la app.</string>
+    <string name="parallel_downloads">Descargas simultáneas</string>
+    <string name="section_accounts">Cuentas</string>
+    <string name="accounts_desc">Inicia sesión para descargar publicaciones privadas o restringidas. La sesión solo se guarda en este teléfono.</string>
+    <string name="account_logged_in">Sesión iniciada</string>
+    <string name="account_logged_out">Sin sesión</string>
+    <string name="login">Iniciar sesión</string>
+    <string name="logout">Cerrar sesión</string>
+    <string name="login_title">Iniciar sesión en %1$s</string>
+    <string name="login_done">Listo</string>
+    <string name="login_hint">Entra con tu cuenta como siempre y luego toca Listo.</string>
+    <string name="login_nothing">Todavía no has iniciado sesión en esta página.</string>
+    <string name="login_saved">Sesión de %1$s guardada</string>
+    <string name="convert_mixed_kinds">Solo se usan archivos del mismo tipo que el primero.</string>
+    <string name="convert_files_count">%1$d archivos</string>
+    <string name="convert_merge_start">Unir %1$d archivos</string>
+    <string name="convert_batch_start">Convertir %1$d archivos</string>
+    <string name="convert_merge_hint">Se unen en el orden en que los elegiste. Los videos se ajustan al tamaño del primero.</string>
+    <string name="convert_batch_hint">Se aplica a todos los archivos, uno tras otro.</string>
+    <string name="convert_mute_hint">Instantáneo y sin perder calidad.</string>
+    <string name="convert_speed_hint">El audio se ajusta a la nueva velocidad sin cambiar el tono.</string>
+    <string name="convert_batch_done">%1$d archivos guardados en tu biblioteca</string>
+    <string name="convert_batch_partial">%1$d de %2$d archivos convertidos; revisa el registro.</string>
+    <string name="action_play">Reproducir</string>
+    <string name="save">Guardar</string>
+    <string name="tag_edit">Editar etiquetas</string>
+    <string name="tag_title">Título</string>
+    <string name="tag_artist">Artista</string>
+    <string name="tag_album">Álbum</string>
+    <string name="tag_cover">Cambiar portada</string>
+    <string name="tag_cover_chosen">Portada nueva elegida</string>
+    <string name="tag_saving">Guardando etiquetas…</string>
+    <string name="tag_saved">Etiquetas guardadas</string>
+    <string name="filter_images">Imágenes</string>
+    <string name="gallery_download">Descargar %1$d archivos</string>
+    <string name="gallery_details">Se guardan tal cual, en su calidad original.</string>
+    <string name="gallery_files">%1$d archivos</string>
+    <string name="gallery_files_done">%1$d listos</string>
+    <string name="gallery_saved">%1$d archivos</string>
+    <string name="slideshow_download">Descargar video</string>
+    <string name="slideshow_details">Las fotos y la música se guardan juntas en un video.</string>
+    <string name="profile_photo">Foto de perfil</string>
+    <string name="profile_photo_get">Descargar la foto de perfil</string>
+    <string name="gallery_story">Historia</string>
+    <string name="gallery_highlight">Destacada</string>
+    <plurals name="gallery_photos">
+        <item quantity="one">%1$d foto</item>
+        <item quantity="other">%1$d fotos</item>
+    </plurals>
+    <plurals name="gallery_videos">
+        <item quantity="one">%1$d video</item>
+        <item quantity="other">%1$d videos</item>
+    </plurals>
+
+    <!-- Editor -->
+    <string name="action_edit">Editar</string>
+    <string name="editor_empty_title">Arma tu video</string>
+    <string name="editor_empty_body">Agrega uno o varios archivos. Se colocan en orden y puedes recortarlos, moverlos y mezclarlos.</string>
+    <string name="editor_add_videos">Agregar videos</string>
+    <string name="editor_add_audios">Agregar audios</string>
+    <string name="editor_add_video">Video</string>
+    <string name="editor_add_audio">Audio</string>
+    <string name="editor_split">Dividir</string>
+    <string name="editor_silence">Silencios</string>
+    <string name="editor_delete">Eliminar</string>
+    <string name="editor_volume">Volumen</string>
+    <string name="editor_duplicate">Duplicar</string>
+    <string name="editor_gaps">Juntar audios</string>
+    <string name="editor_undo">Deshacer</string>
+    <string name="editor_redo">Rehacer</string>
+    <string name="editor_timeline">Línea de tiempo</string>
+    <string name="editor_audio_lane">Toca Audio para agregar música o voz</string>
+    <string name="editor_reading_audio">Leyendo el audio…</string>
+    <string name="editor_importing">Agregando archivo %1$d de %2$d…</string>
+    <string name="editor_no_audio">%1$s no tiene sonido.</string>
+    <string name="editor_preview_error">El teléfono no puede previsualizar uno de los archivos, pero quizá sí se pueda exportar.</string>
+    <string name="editor_silence_title">Quitar silencios</string>
+    <string name="editor_silence_one">Se buscan en el fragmento seleccionado.</string>
+    <string name="editor_silence_all">Se buscan en toda la pista principal. Para uno solo, selecciónalo antes.</string>
+    <string name="editor_silence_level">Es silencio por debajo de</string>
+    <string name="editor_silence_length">Duración mínima del silencio</string>
+    <string name="editor_silence_found">Se quitarán %1$s segundos</string>
+    <string name="editor_silence_none">No hay silencios que quitar con estos valores.</string>
+    <string name="editor_silence_apply">Quitar</string>
+    <string name="editor_silence_no_audio">Eso no tiene sonido.</string>
+    <string name="editor_silence_wait">Todavía se está leyendo el audio. Prueba en unos segundos.</string>
+    <string name="editor_export">Exportar</string>
+    <string name="editor_export_original">Original (%1$d×%2$d)</string>
+    <string name="editor_exporting">Exportando · %1$d%%</string>
+    <string name="editor_exported">Guardado en tu biblioteca: %1$s</string>
+    <string name="tab_editor">Editor</string>
+    <string name="editor_draft_add">Agregar</string>
+    <string name="editor_stage">Vista previa: arrastra para mover; con dos dedos cambias el tamaño y giras</string>
+    <string name="editor_add_text">Texto</string>
+    <string name="editor_add_image">Imagen</string>
+    <string name="editor_add_shape">Forma</string>
+    <string name="editor_deselect">Listo</string>
+    <string name="editor_edit">Editar</string>
+    <string name="editor_key_add">Keyframe</string>
+    <string name="editor_key_remove">Quitar key</string>
+    <string name="editor_curve">Curva</string>
+    <string name="editor_curve_hint">Arrastra los dos puntos para darle forma. Si quieres que se pase del final, empieza por «Pasarse» o «Tomar impulso».</string>
+    <string name="editor_curve_all">Usar en todos los tramos</string>
+    <string name="editor_transform">Ajustar</string>
+    <string name="editor_transform_reset">Restablecer</string>
+    <string name="editor_animation">Animación</string>
+    <string name="editor_animation_apply">Aplicar y ver</string>
+    <string name="editor_front">Al frente</string>
+    <string name="editor_text_hint">Escribe tu texto</string>
+    <string name="editor_font">Letra</string>
+    <string name="editor_outline">Borde en las letras</string>
+    <string name="editor_color">Color</string>
+    <string name="editor_box_color">Fondo del texto</string>
+    <string name="editor_no_box">Sin fondo</string>
+    <string name="editor_enter">Entrada</string>
+    <string name="editor_exit">Salida</string>
+    <string name="editor_loop">Mientras está en pantalla</string>
+    <string name="editor_motion_length">Duración de la entrada y la salida</string>
+    <string name="editor_x">Posición horizontal</string>
+    <string name="editor_y">Posición vertical</string>
+    <string name="editor_scale">Tamaño</string>
+    <string name="editor_rotation">Giro</string>
+    <string name="editor_alpha">Opacidad</string>
+    <string name="editor_resolution">Resolución</string>
+    <string name="editor_fps">Cuadros por segundo</string>
+    <string name="editor_export_result">Quedará en %1$d×%2$d a %3$d FPS.</string>
+    <string name="editor_export_upscaled">Es más grande que tu video: no ganará detalle, pero los textos se verán más nítidos.</string>
+    <string name="editor_export_slow">Tardará más y pesará más.</string>
+    <string name="shape_rect">Rectángulo</string>
+    <string name="shape_circle">Círculo</string>
+    <string name="shape_star">Estrella</string>
+    <string name="shape_triangle">Triángulo</string>
+    <string name="shape_line">Línea</string>
+
+    <!-- About -->
+    <string name="section_about">Acerca de</string>
+    <string name="about_credit">Idea de la app: kevin_ara21</string>
+    <string name="about_page">kevinara21.netlify.app</string>
+    <string name="about_page_url" translatable="false">https://kevinara21.netlify.app/</string>
+    <string name="about_no_browser">No hay un navegador para abrir la página.</string>
+    <!-- Items that start with # are headings. -->
+    <string-array name="about_features">
+        <item>#Descargar</item>
+        <item>Videos, audio y fotos de YouTube, TikTok, Instagram, Facebook, X, Pinterest, Reddit y más de 1000 sitios</item>
+        <item>Elección de calidad y formato: video, solo audio o GIF</item>
+        <item>Publicaciones de fotos de TikTok guardadas como un video con su música</item>
+        <item>Fotos de perfil, historias y destacadas</item>
+        <item>Playlists completas o solo los videos que elijas</item>
+        <item>Subtítulos, portada, título y autor; una parte del video o separado por capítulos</item>
+        <item>Pegado automático del enlace copiado, descarga al compartir y botón en los ajustes rápidos</item>
+        <item>Pausar, reanudar, varias descargas a la vez, solo con WiFi e historial</item>
+        <item>Inicio de sesión para publicaciones privadas o restringidas</item>
+        <item>#Convertir</item>
+        <item>Cambiar el formato de videos, audios e imágenes, uno o varios a la vez</item>
+        <item>Recortar con precisión, con vista previa y ondas de sonido</item>
+        <item>Extraer el audio, comprimir, unir, rotar y cambiar la velocidad</item>
+        <item>Crear GIFs, quitar el sonido y sacar una foto de un video</item>
+        <item>#Editor</item>
+        <item>Unir varios videos y audios en una línea de tiempo con vistas previas y ondas de sonido</item>
+        <item>Cortar, recortar, duplicar, ajustar el volumen y quitar silencios</item>
+        <item>Varios proyectos con nombre, edición fotograma a fotograma y audio extraído de los videos</item>
+        <item>Videos, imágenes, textos y formas en capas, con animaciones de entrada, salida y continuas</item>
+        <item>Keyframes de posición, tamaño, giro y opacidad, con curvas que puedes editar</item>
+        <item>Dibujo vectorial a mano o por puntos, que puede trazarse solo</item>
+        <item>Desenfoque, resplandor, brillo, contraste y saturación, también con keyframes</item>
+        <item>Máscaras con formas, dibujadas a mano, suavizadas o invertidas</item>
+        <item>Exportar con la resolución y los FPS que elijas, o solo el audio</item>
+        <item>#Biblioteca</item>
+        <item>Buscar, filtrar, compartir y eliminar tus archivos</item>
+        <item>Reproductor de video y audio incluido</item>
+        <item>Editar título, artista, álbum y portada</item>
+    </string-array>
+    <string-array name="about_tech">
+        <item>#Tecnologías</item>
+        <item>Kotlin y corrutinas</item>
+        <item>Android Jetpack y Material Design 3</item>
+        <item>yt-dlp y gallery-dl: descargas</item>
+        <item>youtubedl-android: yt-dlp y FFmpeg dentro de Android</item>
+        <item>FFmpeg: conversión y exportación</item>
+        <item>Media3 (ExoPlayer): reproducción</item>
+        <item>Coil: imágenes</item>
+        <item>WorkManager: tareas en segundo plano</item>
+    </string-array>
+    <string name="editor_add">Agregar</string>
+    <string name="editor_add_drawing">Dibujo</string>
+    <string name="editor_effects">Efectos</string>
+    <string name="editor_fx_title">Desenfoque y color</string>
+    <string name="editor_curve_kind">Tipo de curva</string>
+    <string name="editor_curve_custom">Personalizada</string>
+    <string name="fx_blur">Desenfoque</string>
+    <string name="fx_glow">Resplandor</string>
+    <string name="fx_brightness">Brillo</string>
+    <string name="fx_contrast">Contraste</string>
+    <string name="fx_saturation">Saturación</string>
+    <string name="mask_title">Máscara</string>
+    <string name="mask_shape">Forma</string>
+    <string name="mask_none">Ninguna</string>
+    <string name="mask_width">Ancho</string>
+    <string name="mask_height">Alto</string>
+    <string name="mask_feather">Suavizar el borde</string>
+    <string name="mask_invert">Invertir: ocultar lo de adentro</string>
+    <string name="mask_draw_hint">Rodea con el dedo la parte que quieres dejar visible.</string>
+    <string name="mask_draw_small">El contorno es muy pequeño. Intenta otra vez.</string>
+    <string name="motion_trace">Trazarse sola</string>
+    <string name="sketch_tool">Trazo</string>
+    <string name="sketch_width">Grosor</string>
+    <string name="sketch_fill">Relleno: no</string>
+    <string name="sketch_fill_on">Relleno: sí</string>
+    <string name="sketch_free_hint">Dibuja con el dedo sobre el video.</string>
+    <string name="sketch_points_hint">Toca para poner puntos y arrástralos para moverlos. Toca el primero para cerrar la figura o el último para terminarla.</string>
+    <string name="sketch_hidden">Mueve la línea de tiempo a un momento en que se vea.</string>
+    <string name="editor_prev_stop">Ir al inicio, final o keyframe anterior</string>
+    <string name="editor_next_stop">Ir al inicio, final o keyframe siguiente</string>
+    <string name="sound_on">Escuchar el audio</string>
+    <string name="sound_off">Silenciar el audio</string>
+    <string name="tiktok_low_res">TikTok solo entrega este video a esta resolución; no hay una versión más nítida para descargar.</string>
+    <string name="share_video">Enviar el video a…</string>
+    <string name="share_audio">Enviar el audio a…</string>
+    <string name="share_image">Enviar la imagen a…</string>
+    <string name="share_no_app">No hay ninguna app instalada que reciba este archivo.</string>
+    <string name="share_failed">Esa app no pudo recibir el archivo.</string>
+    <string name="view_failed">No se pudo mostrar el archivo.</string>
+    <string name="editor_time">%1$s / %2$s\n%3$d FPS ▾</string>
+    <string name="editor_prev_frame">Fotograma anterior</string>
+    <string name="editor_next_frame">Fotograma siguiente</string>
+    <string name="editor_add_next">Video a continuación</string>
+    <string name="editor_add_over">Video encima (otra capa)</string>
+    <string name="editor_add_image_over">Imagen encima (otra capa)</string>
+    <string name="editor_extract">Extraer audio</string>
+    <string name="editor_extracted">El audio quedó en su propia pista y el video, en silencio.</string>
+    <string name="editor_draft_title">%1$s ya está abierto</string>
+    <string name="editor_draft_message">¿Agregas este archivo a ese proyecto o creas otro?</string>
+    <string name="project_choose">Elegir proyecto</string>
+    <string name="project_name">Nombre del proyecto</string>
+    <string name="project_new">Proyecto nuevo</string>
+    <string name="project_new_more">Proyecto nuevo…</string>
+    <string name="project_rename">Cambiar nombre</string>
+    <string name="project_duplicate">Duplicar proyecto</string>
+    <string name="project_copy_of">%1$s (copia)</string>
+    <string name="project_delete">Eliminar proyecto</string>
+    <string name="project_delete_title">¿Eliminar %1$s?</string>
+    <string name="project_delete_message">Se borra el proyecto y no se puede recuperar. Tus archivos originales y lo que ya exportaste se quedan.</string>
+    <string name="project_unreadable">No se pudo abrir %1$s.</string>
+    <string name="convert_preview">Vista previa: toca para reproducir</string>
+    <string name="convert_trim_view">Partes del archivo: arrastra los bordes para recortar</string>
+    <string name="convert_zoom_hint">Arrastra los bordes para cortar. Acerca con dos dedos para ver la onda de cerca.</string>
+    <string name="convert_start_back">Mover el inicio un poco antes</string>
+    <string name="convert_start_forward">Mover el inicio un poco después</string>
+    <string name="convert_end_back">Mover el final un poco antes</string>
+    <string name="convert_end_forward">Mover el final un poco después</string>
+    <string name="convert_trim_exact_hint">Corta justo donde marcaste. Se vuelve a codificar con calidad alta.</string>
+    <string name="convert_trim_hint">Copia sin recodificar; un video puede empezar uno o dos segundos antes de lo marcado.</string>
+    <string name="convert_frame_hint">Mueve la línea al momento exacto que quieres guardar como foto.</string>
+    <string name="convert_frame_moment">Momento de la foto</string>
+</resources>
