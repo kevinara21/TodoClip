@@ -217,7 +217,7 @@ class ConvertService : Service() {
                 feedError?.let {
                     AppLog.log(AppLog.Level.ERROR, "Capas: $it")
                     throw IllegalStateException(
-                        if (it is OutOfMemoryError) "No alcanza la memoria para esa resolución. Prueba con una menor."
+                        if (it is OutOfMemoryError) "La memoria disponible no es suficiente para esta resolución. Seleccione una menor."
                         else "No se pudieron dibujar los textos e imágenes."
                     )
                 }
@@ -245,7 +245,7 @@ class ConvertService : Service() {
                 ConvertRepository.update { it.copy(status = ConvertStatus.CANCELED, message = "") }
                 AppLog.log(AppLog.Level.WARN, "Exportación cancelada")
             } else {
-                val msg = ex.message?.takeIf { ex is IllegalStateException } ?: "No se pudo exportar."
+                val msg = ex.message?.takeIf { ex is IllegalStateException } ?: "No se pudo completar la exportación."
                 ConvertRepository.update { it.copy(status = ConvertStatus.FAILED, message = msg) }
                 AppLog.log(AppLog.Level.ERROR, "Exportación fallida: ${ex.message}")
                 notifyDone(getString(R.string.convert_failed), msg)
@@ -297,7 +297,7 @@ class ConvertService : Service() {
             ConvertRepository.update { it.copy(status = ConvertStatus.SAVING, progress = 100f) }
             val saved = MediaStorage.saveToDownloads(applicationContext, output)
             DownloadRepository.notifyLibraryChanged()
-            AppLog.log(AppLog.Level.OK, "Conversión lista: ${saved.name}")
+            AppLog.log(AppLog.Level.OK, "Conversión completada: ${saved.name}")
             return saved
         } finally {
             workDir.deleteRecursively()
@@ -308,10 +308,10 @@ class ConvertService : Service() {
         log.contains("No space left", true) -> "No hay espacio suficiente en el teléfono."
         log.contains("Invalid data found", true) -> "El archivo está dañado o no es compatible."
         log.contains("Unknown encoder", true) || log.contains("Encoder not found", true) ->
-            "Este formato no está disponible en el FFmpeg de la app."
+            "Este formato no está disponible en la versión de FFmpeg de la aplicación."
         log.contains("does not contain any stream", true) || log.contains("Output file is empty", true) ||
-            log.contains("matches no streams", true) -> "El archivo no tiene la pista necesaria (¿un video sin audio?)."
-        else -> "No se pudo convertir el archivo. Revisa Ajustes → Ver registro."
+            log.contains("matches no streams", true) -> "El archivo no tiene la pista necesaria (por ejemplo, un video sin audio)."
+        else -> "No se pudo convertir el archivo. Consulte Ajustes → Ver registro."
     }
 
     private fun finish() {

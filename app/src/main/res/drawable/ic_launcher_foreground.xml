@@ -1,24 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A play button that points down (download) onto a timeline cut in two (edit). Inside the 66dp safe zone. -->
+<!-- A clapperboard (the clip) with an arrow down (the download). Inside the 66dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:pathData="M39,36 L69,36 L54,58 Z"
-        android:fillColor="#FFFFFFFF"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="8"
-        android:strokeLineJoin="round" />
-    <path
-        android:pathData="M37,74.5 L51,74.5"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="8"
-        android:strokeLineCap="round" />
-    <path
-        android:pathData="M64,74.5 L71,74.5"
-        android:strokeColor="#FFFFC857"
-        android:strokeWidth="8"
-        android:strokeLineCap="round" />
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.93"
+        android:scaleY="0.93"
+        android:translateY="1.5">
+        <group
+            android:pivotX="33"
+            android:pivotY="45"
+            android:rotation="-14">
+            <path
+                android:pathData="M35,34 H73 A3,3 0 0 1 76,37 V45 H32 V37 A3,3 0 0 1 35,34 Z"
+                android:fillColor="#FFFFFFFF" />
+            <path
+                android:pathData="M41,34 H49 L44,45 H36 Z M57,34 H65 L60,45 H52 Z M73,34 A3,3 0 0 1 76,37 V45 H68 Z"
+                android:fillColor="#FFFFC34D" />
+        </group>
+        <path
+            android:pathData="M32,48 H76 V72 A5,5 0 0 1 71,77 H37 A5,5 0 0 1 32,72 Z"
+            android:fillColor="#FFFFFFFF" />
+        <path
+            android:pathData="M54,53 V68 M47,62 L54,69 L61,62"
+            android:strokeColor="#FF4A2BD0"
+            android:strokeWidth="5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
 </vector>

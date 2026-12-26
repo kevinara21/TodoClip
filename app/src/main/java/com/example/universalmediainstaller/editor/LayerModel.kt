@@ -15,9 +15,9 @@ enum class LayerKind { TEXT, IMAGE, RECT, CIRCLE, TRIANGLE, STAR, LINE, DRAW, VI
 
 /** How a layer enters; played backwards it is how it leaves. */
 enum class Motion(val label: String) {
-    NONE("Ninguna"), FADE("Aparecer"), FROM_LEFT("Desde la izquierda"), FROM_RIGHT("Desde la derecha"),
-    FROM_TOP("Desde arriba"), FROM_BOTTOM("Desde abajo"), ZOOM("Crecer"), POP("Salto"), DROP("Caer y rebotar"),
-    SPIN("Girar"), TYPE("Máquina de escribir")
+    NONE("Ninguna"), FADE("Aparición gradual"), FROM_LEFT("Desde la izquierda"), FROM_RIGHT("Desde la derecha"),
+    FROM_TOP("Desde arriba"), FROM_BOTTOM("Desde abajo"), ZOOM("Ampliar"), POP("Resorte"), DROP("Caída con rebote"),
+    SPIN("Giro"), TYPE("Máquina de escribir")
 }
 
 /** Movement that repeats for as long as the layer is on screen. */

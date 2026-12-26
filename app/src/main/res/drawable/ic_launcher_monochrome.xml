@@ -1,24 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A play button that points down (download) onto a timeline cut in two (edit). Inside the 66dp safe zone. -->
+<!-- The clapperboard in one color: the stripes and the arrow are holes. Inside the 66dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:pathData="M39,36 L69,36 L54,58 Z"
-        android:fillColor="#FFFFFFFF"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="8"
-        android:strokeLineJoin="round" />
-    <path
-        android:pathData="M37,74.5 L51,74.5"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="8"
-        android:strokeLineCap="round" />
-    <path
-        android:pathData="M64,74.5 L71,74.5"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="8"
-        android:strokeLineCap="round" />
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.93"
+        android:scaleY="0.93"
+        android:translateY="1.5">
+        <group
+            android:pivotX="33"
+            android:pivotY="45"
+            android:rotation="-14">
+            <path
+                android:pathData="M35,34 H41 L36,45 H32 V37 A3,3 0 0 1 35,34 Z M49,34 H57 L52,45 H44 Z M65,34 H73 L68,45 H60 Z"
+                android:fillColor="#FFFFFFFF" />
+        </group>
+        <path
+            android:pathData="M32,48 H76 V72 A5,5 0 0 1 71,77 H37 A5,5 0 0 1 32,72 Z M51.5,52 H56.5 V62.5 L60,59 L63.5,62.5 L54,72 L44.5,62.5 L48,59 L51.5,62.5 Z"
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd" />
+    </group>
 </vector>

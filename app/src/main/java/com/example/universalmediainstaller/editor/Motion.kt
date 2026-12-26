@@ -55,11 +55,11 @@ data class Curve(val x1: Float, val y1: Float, val x2: Float, val y2: Float, val
         val PRESETS = listOf(
             "Suave" to SMOOTH,
             "Lineal" to Curve(0.33f, 0.33f, 0.67f, 0.67f),
-            "Suave al entrar" to Curve(0.6f, 0f, 0.9f, 0.6f),
-            "Suave al salir" to Curve(0.1f, 0.4f, 0.4f, 1f),
-            "Brusca" to Curve(0.85f, 0f, 0.15f, 1f),
-            "Pasarse" to Curve(0.34f, 1.45f, 0.64f, 1f),
-            "Tomar impulso" to Curve(0.36f, 0f, 0.66f, -0.45f),
+            "Entrada suave" to Curve(0.6f, 0f, 0.9f, 0.6f),
+            "Salida suave" to Curve(0.1f, 0.4f, 0.4f, 1f),
+            "Pronunciada" to Curve(0.85f, 0f, 0.15f, 1f),
+            "Sobrepaso" to Curve(0.34f, 1.45f, 0.64f, 1f),
+            "Anticipación" to Curve(0.36f, 0f, 0.66f, -0.45f),
             "Rebote" to Curve(0f, 0f, 1f, 1f, Shape.BOUNCE),
             "Elástica" to Curve(0f, 0f, 1f, 1f, Shape.ELASTIC)
         )

@@ -139,7 +139,7 @@ class SettingsFragment : Fragment() {
                 try {
                     Engine.update(requireContext().applicationContext)
                 } catch (e: Exception) {
-                    "No se pudo actualizar: ${e.message?.lineSequence()?.firstOrNull() ?: "sin conexión"}"
+                    "No se pudo actualizar: ${e.message?.lineSequence()?.firstOrNull() ?: "sin conexión a internet"}"
                 }
             }
             AppLog.log(AppLog.Level.INFO, message)

@@ -86,7 +86,7 @@ class DownloadService : Service() {
                 NotificationChannel(CHANNEL_PROGRESS, "Descargas en curso", NotificationManager.IMPORTANCE_LOW)
             )
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_DONE, "Descargas terminadas", NotificationManager.IMPORTANCE_DEFAULT)
+                NotificationChannel(CHANNEL_DONE, "Descargas finalizadas", NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
     }
@@ -189,7 +189,7 @@ class DownloadService : Service() {
             if (!told) {
                 told = true
                 DownloadRepository.waitingForWifi.value = true
-                AppLog.log(AppLog.Level.INFO, "Esperando una red WiFi para descargar…")
+                AppLog.log(AppLog.Level.INFO, "A la espera de una red wifi para descargar…")
                 if (active.isEmpty()) goForeground(getString(R.string.waiting_wifi), 0, indeterminate = true)
             }
             delay(3000)
@@ -325,7 +325,7 @@ class DownloadService : Service() {
             val chapterFiles = File(outDir, CHAPTER_DIR).listFiles()
                 ?.filter { it.isFile && isMediaFile(it) }?.sortedBy { it.name }.orEmpty()
             val files = chapterFiles.ifEmpty {
-                listOf(pickOutputFile(outDir) ?: throw IllegalStateException("yt-dlp terminó pero no generó ningún archivo"))
+                listOf(pickOutputFile(outDir) ?: throw IllegalStateException("La descarga finalizó sin generar ningún archivo."))
             }
             val caption = Captions.fromYtDlp(File(outDir, Captions.YTDLP_FILE))
             val savedAll = files.map { MediaStorage.saveToDownloads(applicationContext, it) }

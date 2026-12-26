@@ -121,8 +121,8 @@ object Engine {
             // Nightly builds get site fixes (YouTube especially) days before the stable release.
             val status = YoutubeDL.getInstance().updateYoutubeDL(context.applicationContext, YoutubeDL.UpdateChannel.NIGHTLY)
             AppSettings.markEngineUpdated(context)
-            if (status.toString().contains("ALREADY", ignoreCase = true)) "El motor ya está al día."
-            else "Motor actualizado."
+            if (status.toString().contains("ALREADY", ignoreCase = true)) "El motor ya está actualizado."
+            else "El motor se actualizó correctamente."
         } finally {
             _state.value = State.Ready
         }

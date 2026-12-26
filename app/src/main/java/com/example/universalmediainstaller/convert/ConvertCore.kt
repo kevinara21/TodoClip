@@ -16,17 +16,17 @@ enum class InputKind { VIDEO, AUDIO, IMAGE }
 /** What the user can do with a file. [kinds] are the inputs it applies to. */
 enum class ConvertOp(val label: String, val optionLabel: String?, vararg val kinds: InputKind) {
     EXTRACT_AUDIO("Extraer audio (MP3, M4A…)", "Formato", InputKind.VIDEO),
-    CONVERT_VIDEO("Cambiar formato de video", "Formato", InputKind.VIDEO),
+    CONVERT_VIDEO("Convertir formato de video", "Formato", InputKind.VIDEO),
     COMPRESS("Comprimir para compartir", "Tamaño máximo", InputKind.VIDEO),
     MAKE_GIF("Crear GIF", "Ancho", InputKind.VIDEO),
-    TRIM("Solo recortar", "Tipo de corte", InputKind.VIDEO, InputKind.AUDIO),
-    MUTE("Quitar el audio", null, InputKind.VIDEO),
+    TRIM("Recortar", "Tipo de corte", InputKind.VIDEO, InputKind.AUDIO),
+    MUTE("Eliminar el audio", null, InputKind.VIDEO),
     ROTATE("Rotar o voltear", "Giro", InputKind.VIDEO),
-    SPEED("Cambiar velocidad", "Velocidad", InputKind.VIDEO, InputKind.AUDIO),
-    FRAME("Sacar una foto del video", "Formato", InputKind.VIDEO),
+    SPEED("Cambiar la velocidad", "Velocidad", InputKind.VIDEO, InputKind.AUDIO),
+    FRAME("Extraer una imagen del video", "Formato", InputKind.VIDEO),
     MERGE("Unir en un solo archivo", "Formato", InputKind.VIDEO, InputKind.AUDIO),
-    CONVERT_AUDIO("Cambiar formato de audio", "Formato", InputKind.AUDIO),
-    CONVERT_IMAGE("Convertir imagen", "Formato", InputKind.IMAGE);
+    CONVERT_AUDIO("Convertir formato de audio", "Formato", InputKind.AUDIO),
+    CONVERT_IMAGE("Convertir formato de imagen", "Formato", InputKind.IMAGE);
 
     /** Choices for the option menu; the first one is the default. */
     fun options(kind: InputKind): List<String> = when (this) {
@@ -52,7 +52,7 @@ enum class ConvertOp(val label: String, val optionLabel: String?, vararg val kin
 
     companion object {
         const val CUT_EXACT = "Exacto"
-        const val CUT_FAST = "Instantáneo, sin perder calidad"
+        const val CUT_FAST = "Rápido, sin pérdida de calidad"
         const val ROT_RIGHT = "90° a la derecha"
         const val ROT_LEFT = "90° a la izquierda"
         const val ROT_180 = "180°"

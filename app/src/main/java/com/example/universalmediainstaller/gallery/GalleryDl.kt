@@ -204,16 +204,16 @@ object GalleryDl {
     fun friendlyError(log: String, url: String): String {
         val site = PlatformDetector.detect(url).label
         return when {
-            log.isBlank() -> "No se encontraron imágenes ni videos en ese enlace."
-            isUnsupported(log) -> "Ese sitio no es compatible con la descarga de imágenes."
+            log.isBlank() -> "No se encontraron imágenes ni videos en este enlace."
+            isUnsupported(log) -> "Este sitio no es compatible con la descarga de imágenes."
             log.contains("login", true) || log.contains("authenticat", true) || log.contains("401") ||
-                log.contains("cookies", true) -> "$site pide iniciar sesión. Hazlo en Ajustes → Cuentas y vuelve a intentar."
-            log.contains("429") || log.contains("rate limit", true) -> "$site está limitando las descargas. Espera unos minutos."
+                log.contains("cookies", true) -> "$site requiere iniciar sesión. Hágalo en Ajustes → Cuentas e inténtelo de nuevo."
+            log.contains("429") || log.contains("rate limit", true) -> "$site está limitando las descargas. Espere unos minutos."
             // Instagram also answers "not found" for existing profiles when there is no session.
             ProfilePhoto.isPhotoLink(url) && log.contains("not be found", true) ->
-                "No se encontró el perfil. Si el nombre es correcto, inicia sesión en Ajustes → Cuentas y vuelve a intentar."
-            log.contains("404") || log.contains("not found", true) -> "No se encontró la publicación (¿fue borrada o es privada?)."
-            log.contains("private", true) -> "La cuenta es privada. Inicia sesión con una cuenta que la siga."
+                "No se encontró el perfil. Si el nombre es correcto, inicie sesión en Ajustes → Cuentas e inténtelo de nuevo."
+            log.contains("404") || log.contains("not found", true) -> "No se encontró la publicación. Es posible que se haya eliminado o que sea privada."
+            log.contains("private", true) -> "La cuenta es privada. Inicie sesión con una cuenta que la siga."
             else -> log.lines().lastOrNull { it.contains("error", true) }
                 ?.substringAfter("]: ")?.substringAfter("] ")?.take(200)
                 ?: "No se pudo leer el enlace."
