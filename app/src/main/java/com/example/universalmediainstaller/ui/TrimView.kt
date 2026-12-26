@@ -20,8 +20,8 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * The whole file as pictures and sound waves. The two handles choose the part to keep, touching
- * anywhere else moves the playhead, and two fingers zoom in to cut with precision.
+ * The whole file as pictures and sound waves. The two handles choose the part to keep, dragging what
+ * is between them moves it whole, touching anywhere else moves the playhead, and two fingers zoom in to cut with precision.
  */
 class TrimView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
 
@@ -119,6 +119,14 @@ class TrimView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
         }
         canvas.restoreToCount(save)
         if (!single) {
+            // The block is one piece, from handle to handle.
+            val a = max(left, xOf(startMs.toDouble()) - handleW / 2)
+            val z = min(right, xOf(endMs.toDouble()) + handleW / 2)
+            if (z > a) {
+                fill.color = accent
+                canvas.drawRect(a, top, z, top + 3 * dp, fill)
+                canvas.drawRect(a, bottom - 3 * dp, z, bottom, fill)
+            }
             drawHandle(canvas, xOf(startMs.toDouble()) - handleW, top, bottom)
             drawHandle(canvas, xOf(endMs.toDouble()), top, bottom)
         }
@@ -178,10 +186,14 @@ class TrimView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
 
     // ------------------------------------------------------------------ touch
 
-    private enum class Grab { NONE, START, END, HEAD, ZOOM }
+    private enum class Grab { NONE, START, END, HEAD, ZOOM, INSIDE, BLOCK }
 
     private var grab = Grab.NONE
     private var grabOffset = 0f
+    private var downX = 0f
+    /** From the start of the block to the finger. */
+    private var blockMs = 0.0
+    private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
     private var pinchSpan = 0f
     private var pinchMs = 0.0
     private var pinchStartSpan = 0.0
@@ -202,9 +214,14 @@ class TrimView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
                     single -> Grab.HEAD
                     abs(e.x - a) <= reach && abs(e.x - a) <= abs(e.x - b) -> Grab.START
                     abs(e.x - b) <= reach -> Grab.END
+                    // With everything chosen there is nowhere to move it.
+                    e.x > a && e.x < b && endMs - startMs < durationMs && abs(e.x - xOf(positionMs.toDouble())) > 10 * dp -> Grab.INSIDE
                     else -> Grab.HEAD
                 }
                 grabOffset = when (grab) { Grab.START -> e.x - xOf(startMs.toDouble()); Grab.END -> e.x - xOf(endMs.toDouble()); else -> 0f }
+                downX = e.x
+                blockMs = msAt(e.x) - startMs
+                if (grab == Grab.INSIDE) return true // a tap or a drag: not known yet
                 if (grab != Grab.HEAD) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 else move(e.x, false)
             }
@@ -214,9 +231,16 @@ class TrimView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
                 pinchStartSpan = spanMs
                 pinchMs = msAt((e.getX(0) + e.getX(1)) / 2)
             }
-            MotionEvent.ACTION_MOVE -> if (grab == Grab.ZOOM && e.pointerCount >= 2) zoom(e) else move(e.x, false)
+            MotionEvent.ACTION_MOVE -> {
+                if (grab == Grab.INSIDE && abs(e.x - downX) > slop) {
+                    grab = Grab.BLOCK
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                }
+                if (grab == Grab.ZOOM && e.pointerCount >= 2) zoom(e) else move(e.x, false)
+            }
             MotionEvent.ACTION_UP -> {
                 performClick()
+                if (grab == Grab.INSIDE) grab = Grab.HEAD
                 move(e.x, true)
                 grab = Grab.NONE
             }
@@ -241,13 +265,20 @@ class TrimView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
 
     private fun move(x: Float, done: Boolean) {
         // Holding near a side slides what is seen.
-        if (spanMs < durationMs && !done) {
+        if (spanMs < durationMs && !done && grab != Grab.INSIDE) {
             if (x < left + 8 * dp) look(fromMs - spanMs * 0.03) else if (x > right - 8 * dp) look(fromMs + spanMs * 0.03)
         }
         val ms = msAt((x - grabOffset).coerceIn(left, right)).toLong().coerceIn(0L, durationMs)
         when (grab) {
             Grab.START -> { startMs = ms.coerceIn(0L, max(0L, endMs - MIN_MS)); positionMs = startMs; onRange?.invoke(startMs, done) }
             Grab.END -> { endMs = ms.coerceIn(min(startMs + MIN_MS, durationMs), durationMs); positionMs = endMs; onRange?.invoke(endMs, done) }
+            Grab.BLOCK -> {
+                val length = endMs - startMs
+                startMs = (msAt(x.coerceIn(left, right)) - blockMs).toLong().coerceIn(0L, durationMs - length)
+                endMs = startMs + length
+                positionMs = startMs
+                onRange?.invoke(startMs, done)
+            }
             Grab.HEAD -> { positionMs = ms; onSeek?.invoke(ms, done) }
             else -> Unit
         }

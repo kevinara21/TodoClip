@@ -169,6 +169,10 @@ object AppSettings {
     fun previewSound(c: Context) = prefs(c).getBoolean("preview_sound", true)
     fun setPreviewSound(c: Context, v: Boolean) = prefs(c).edit().putBoolean("preview_sound", v).apply()
 
+    /** Send what the post said along with the file. */
+    fun shareText(c: Context) = prefs(c).getBoolean("share_text", true)
+    fun setShareText(c: Context, v: Boolean) = prefs(c).edit().putBoolean("share_text", v).apply()
+
     /** When the last copied text the app looked at was copied. */
     fun lastClipboardTime(c: Context) = prefs(c).getLong("clipboard_time", -1L)
     fun setLastClipboardTime(c: Context, v: Long) = prefs(c).edit().putLong("clipboard_time", v).apply()

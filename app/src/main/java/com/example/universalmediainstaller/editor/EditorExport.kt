@@ -155,7 +155,7 @@ object EditorRenderer {
     }
 
     /** A video of [photos] with [audio]. Each photo is encoded once, however many times it is shown. */
-    fun slideshow(photos: List<File>, audio: File, audioMs: Long, size: Pair<Int, Int>, workDir: File, output: File): Plan {
+    fun slideshow(photos: List<File>, audio: File, audioMs: Long, size: Pair<Int, Int>, workDir: File, output: File, audioFromMs: Long = 0): Plan {
         val (frames, rounds) = slideshowTiming(photos.size, audioMs)
         val (w, h) = size
         val seconds = frames / SLIDESHOW_FPS.toDouble()
@@ -174,7 +174,9 @@ object EditorRenderer {
         val total = seconds * photos.size * rounds
         val join = Step(
             base() + listOf(
-                "-f", "concat", "-safe", "0", "-i", list.absolutePath, "-stream_loop", "-1", "-i", audio.absolutePath,
+                "-f", "concat", "-safe", "0", "-i", list.absolutePath, "-stream_loop", "-1"
+            ) + (if (audioFromMs > 0) listOf("-ss", sec(audioFromMs)) else emptyList()) + listOf(
+                "-i", audio.absolutePath,
                 "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
                 "-t", String.format(Locale.US, "%.3f", total), "-movflags", "+faststart", output.absolutePath
             ), total, max(0.1, total * 0.1)

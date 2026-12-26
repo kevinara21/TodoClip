@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import com.example.universalmediainstaller.MainActivity
 import com.example.universalmediainstaller.R
 import com.example.universalmediainstaller.core.AppLog
+import com.example.universalmediainstaller.core.Captions
 import com.example.universalmediainstaller.core.AppSettings
 import com.example.universalmediainstaller.core.CookieStore
 import com.example.universalmediainstaller.core.Downloads
@@ -213,7 +214,8 @@ class DownloadService : Service() {
         try {
             val result = GalleryDl.run(
                 applicationContext,
-                GalleryDl.commonArgs(applicationContext, item.url) + listOf("-D", outDir.absolutePath, item.url),
+                GalleryDl.commonArgs(applicationContext, item.url) +
+                    (if (item.settings.photosOnly) GalleryDl.NO_MUSIC else GalleryDl.musicArgs(item.url)) + listOf("--write-info-json", "-D", outDir.absolutePath, item.url),
                 onStarted = { galleryProcesses[id] = it }
             ) { line ->
                 if (line.isBlank() || line.startsWith("http")) return@run
@@ -229,7 +231,7 @@ class DownloadService : Service() {
             val stateAfter = DownloadRepository.get(id)?.status
             if (stateAfter == DownloadStatus.PAUSED || stateAfter == DownloadStatus.CANCELED || stateAfter == null) return
 
-            val files = outDir.walkTopDown().filter { it.isFile && !it.name.endsWith(".part") }.sortedBy { it.name }.toList()
+            val files = outDir.walkTopDown().filter { it.isFile && !it.name.endsWith(".part") && it.name != Captions.GALLERY_FILE }.sortedBy { it.name }.toList()
             if (files.isEmpty()) {
                 result.errorTail.lines().lastOrNull { it.contains("error", true) }?.let { AppLog.log(AppLog.Level.ERROR, "gallery-dl: ${it.take(300)}") }
                 throw IllegalStateException(GalleryDl.friendlyError(result.errorTail, item.url))
@@ -238,8 +240,9 @@ class DownloadService : Service() {
             throttledProgress(id, item.title, 100f, 0, "", DownloadStatus.PROCESSING)
             val stopped = { DownloadRepository.get(id)?.status != DownloadStatus.PROCESSING }
             val joinDir = tempDirFor("$id-video")
-            val video = if (item.platform != Platform.TIKTOK) null else try {
-                TikTokPhotos.toVideo(applicationContext, files, joinDir, { galleryProcesses[id] = it }, stopped)
+            val video = if (item.settings.photosOnly || item.platform != Platform.TIKTOK && item.platform != Platform.INSTAGRAM) null else try {
+                TikTokPhotos.toVideo(applicationContext, files, joinDir, item.platform.label,
+                    TikTokPhotos.highlightOf(File(outDir, Captions.GALLERY_FILE)), { galleryProcesses[id] = it }, stopped)
             } catch (e: Exception) {
                 AppLog.log(AppLog.Level.WARN, "No se pudieron unir las fotos y la música; se guardan por separado: ${e.message}")
                 null
@@ -249,7 +252,15 @@ class DownloadService : Service() {
                 joinDir.deleteRecursively()
                 return
             }
-            val saved = (if (video != null) listOf(video) else files).map { MediaStorage.saveToDownloads(applicationContext, it) }
+            // Instagram posts used to be saved as pictures, so those stay too. A song alone is of no use there.
+            val instagram = item.platform == Platform.INSTAGRAM
+            val keep = when {
+                video != null && !instagram -> listOf(video)
+                instagram -> listOfNotNull(video) + files.filterNot { TikTokPhotos.isSong(it) }
+                else -> files
+            }.ifEmpty { files }
+            val saved = keep.map { MediaStorage.saveToDownloads(applicationContext, it) }
+            Captions.save(applicationContext, saved.map { it.uri.toString() }, Captions.fromGallery(File(outDir, Captions.GALLERY_FILE)))
             joinDir.deleteRecursively()
             outDir.deleteRecursively()
             val first = saved.first()
@@ -316,8 +327,10 @@ class DownloadService : Service() {
             val files = chapterFiles.ifEmpty {
                 listOf(pickOutputFile(outDir) ?: throw IllegalStateException("yt-dlp terminó pero no generó ningún archivo"))
             }
+            val caption = Captions.fromYtDlp(File(outDir, Captions.YTDLP_FILE))
             val savedAll = files.map { MediaStorage.saveToDownloads(applicationContext, it) }
             val saved = savedAll.first()
+            Captions.save(applicationContext, savedAll.map { it.uri.toString() }, caption)
             outDir.deleteRecursively()
             if (item.title == item.url) {
                 val name = saved.name.substringBeforeLast('.').replace(Regex("""\s*\[[^\]]+\]$"""), "")
@@ -386,8 +399,11 @@ class DownloadService : Service() {
 
         return YoutubeDLRequest(item.url).apply {
             addOption("-o", File(outDir, "%(title).150B [%(id)s].%(ext)s").absolutePath)
+            // yt-dlp tries some formats out on a temporary file; without this it would go to "/", which cannot be written.
+            addOption("--paths", "temp:" + outDir.absolutePath)
             addOption("--no-playlist")
             addOption("--no-mtime")
+            addCommands(listOf("--print-to-file", Captions.YTDLP_TEMPLATE, File(outDir, Captions.YTDLP_FILE).absolutePath))
             addOption("--windows-filenames") // strips characters some file systems reject, keeps accents
             if (useFallback) SiteFallback.optionsFor(item.platform)?.forEach { (k, v) -> addOption(k, v) }
             CookieStore.fileFor(applicationContext, item.platform)?.let { addOption("--cookies", it.absolutePath) }
@@ -449,7 +465,7 @@ class DownloadService : Service() {
 
     private val skipExtensions = setOf("part", "ytdl", "vtt", "srt", "ass", "jpg", "jpeg", "png", "webp", "json", "temp")
 
-    private fun isMediaFile(f: File) = f.extension.lowercase() !in skipExtensions && !f.name.contains(".part")
+    private fun isMediaFile(f: File) = f.extension.lowercase() !in skipExtensions && !f.name.contains(".part") && f.name != Captions.YTDLP_FILE
 
     /** The finished media file is the largest non-partial file in the item's own folder. */
     private fun pickOutputFile(dir: File): File? =

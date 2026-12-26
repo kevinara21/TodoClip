@@ -119,6 +119,7 @@ object FormatHelper {
             "wav" -> "audio/x-wav"
             "ogg" -> "audio/ogg"
             "opus" -> "audio/opus"
+            "pdf" -> "application/pdf"
             else -> "application/octet-stream"
         }
     }

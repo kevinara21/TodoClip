@@ -25,6 +25,7 @@ import com.example.universalmediainstaller.core.DownloadRepository
 import com.example.universalmediainstaller.databinding.DialogTagsBinding
 import com.example.universalmediainstaller.databinding.FragmentLibraryBinding
 import com.example.universalmediainstaller.editor.EditorInputBus
+import com.example.universalmediainstaller.pdf.PdfActivity
 import com.example.universalmediainstaller.player.PlayerActivity
 import com.example.universalmediainstaller.databinding.ItemLibraryBinding
 import com.example.universalmediainstaller.download.MediaStorage
@@ -41,11 +42,12 @@ class LibraryFragment : Fragment() {
 
     private companion object {
         const val KEY_FILTER = "filter"
+        const val PDF_MIME = "application/pdf"
     }
 
     private enum class Filter(val label: Int) {
         ALL(R.string.filter_all), VIDEO(R.string.filter_video), AUDIO(R.string.filter_audio),
-        GIF(R.string.filter_gif), IMAGE(R.string.filter_images)
+        GIF(R.string.filter_gif), IMAGE(R.string.filter_images), PDF(R.string.filter_pdf)
     }
 
     private var filter = Filter.ALL
@@ -130,6 +132,7 @@ class LibraryFragment : Fragment() {
                 Filter.AUDIO -> e.isAudio
                 Filter.GIF -> e.mime == "image/gif"
                 Filter.IMAGE -> e.mime.startsWith("image/") && e.mime != "image/gif"
+                Filter.PDF -> e.mime == PDF_MIME
                 Filter.ALL -> true
             }
             typeOk && (query.isEmpty() || e.name.contains(query, ignoreCase = true))
@@ -145,6 +148,7 @@ class LibraryFragment : Fragment() {
 
     /** Everything opens in the app; videos and music with the rest of the same kind queued after. */
     private fun play(entry: LibraryEntry) {
+        if (entry.mime == PDF_MIME) return startActivity(PdfActivity.intent(requireContext(), listOf(entry.uri)))
         if (!entry.isAudio && !entry.isVideo) {
             startActivity(PlayerActivity.view(requireContext(), entry.uri, entry.name, entry.mime))
             return
@@ -219,7 +223,8 @@ class LibraryFragment : Fragment() {
             menu.add(0, 5, 0, if (entry.isAudio || entry.isVideo) R.string.action_play else R.string.action_open)
             if (entry.isAudio || entry.isVideo) menu.add(0, 7, 1, R.string.action_edit)
             menu.add(0, 2, 2, R.string.share)
-            menu.add(0, 4, 3, R.string.action_convert)
+            if (entry.mime != PDF_MIME) menu.add(0, 4, 3, R.string.action_convert)
+            if (entry.mime.startsWith("image/") && entry.mime != "image/gif") menu.add(0, 8, 3, R.string.to_pdf)
             if (TagEditor.canEdit(entry)) menu.add(0, 6, 4, R.string.tag_edit)
             menu.add(0, 3, 5, R.string.delete)
             setOnMenuItemClickListener {
@@ -232,6 +237,7 @@ class LibraryFragment : Fragment() {
                     }
                     2 -> ShareSheet.show(requireContext(), entry.uri, entry.mime)
                     3 -> confirmDelete(entry)
+                    8 -> startActivity(PdfActivity.intent(requireContext(), listOf(entry.uri)))
                     4 -> {
                         ConvertInputBus.pending.value = entry.uri
                         (activity as? MainActivity)?.selectTab(R.id.nav_convert)

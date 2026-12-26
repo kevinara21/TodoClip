@@ -22,11 +22,14 @@ object GalleryDl {
     data class Result(val exitCode: Int, val stdout: List<String>, val errorTail: String)
 
     /** What a link contains, from a dry run that only lists the media URLs. */
-    data class Info(val urls: List<String>) {
+    data class Info(val urls: List<String>, private val music: String? = null) {
         val images get() = urls.count { kindOf(it) == Kind.IMAGE }
-        val videos get() = urls.count { kindOf(it) == Kind.VIDEO }
-        /** Pictures plus one song: a TikTok photo post, saved as a single video. */
+        val videos get() = urls.count { it != music && kindOf(it) == Kind.VIDEO }
+        /** Where the song of a photo post is. */
+        val song get() = music ?: urls.firstOrNull { kindOf(it) == Kind.OTHER }
+        /** Pictures plus one song: a photo post, saved as a single video. */
         val isSlideshow get() = images > 0 && videos == 0 && urls.size == images + 1
+        val pictures get() = urls.filter { kindOf(it) == Kind.IMAGE }
         val firstImage get() = urls.firstOrNull { kindOf(it) == Kind.IMAGE }
     }
 
@@ -99,6 +102,15 @@ object GalleryDl {
         CookieStore.fileFor(ctx, PlatformDetector.detect(url))?.let { addAll(listOf("--cookies", it.absolutePath)) }
     }
 
+    private val instagramPost = Regex("""instagram\.com/(?:[^/?#]+/)?(?:p|reels?)/""", RegexOption.IGNORE_CASE)
+
+    /** Only for single posts: in a whole profile the songs of its videos would come as extra files. */
+    private fun hasMusic(url: String) = instagramPost.containsMatchIn(url)
+    fun musicArgs(url: String): List<String> = if (hasMusic(url)) listOf("-o", "extractor.instagram.audio=merged") else emptyList()
+
+    /** TikTok songs come unless told otherwise; Instagram ones only with [musicArgs]. */
+    val NO_MUSIC = listOf("-o", "extractor.tiktok.audio=false")
+
     /** Blocking. [onLine] gets every stdout line (gallery-dl prints each saved file's path). */
     fun run(
         ctx: Context,
@@ -156,10 +168,37 @@ object GalleryDl {
 
     /** Lists the media in [url] without downloading. Throws with a readable message on failure. */
     fun analyze(ctx: Context, url: String): Info {
-        val r = run(ctx, commonArgs(ctx, url) + listOf("-g", "--range", "1-300", url))
+        if (hasMusic(url)) return analyzeWithMusic(ctx, url)
+        val r = run(ctx, commonArgs(ctx, url) + listOf(
+            // "-g" does not follow a short link: it only prints the address of the post.
+            if (TikTokPhotos.isShortLink(url)) "-G" else "-g", "--range", "1-300", url))
         val urls = r.stdout.map { it.trim() }.filter { it.startsWith("http") || it.startsWith("ytdl:") }
         if (urls.isEmpty()) throw IllegalStateException(friendlyError(r.errorTail, url))
         return Info(urls)
+    }
+
+    /** The address of a song looks like a video's, so ask gallery-dl what each one is. */
+    private fun analyzeWithMusic(ctx: Context, url: String): Info {
+        val r = run(ctx, commonArgs(ctx, url) + musicArgs(url) + listOf("-N", KINDS_FORMAT, "--range", "1-300", url))
+        return parseKinds(r.stdout) ?: throw IllegalStateException(friendlyError(r.errorTail, url))
+    }
+
+    const val KINDS_FORMAT = "UMD {audio_url:?A / /}{video_url:?V / /}{display_url:?I / /}"
+
+    /** Lines of [KINDS_FORMAT]; songs and videos also carry their cover, which is not a file. Null if there are none. */
+    fun parseKinds(lines: List<String>): Info? {
+        var song: String? = null
+        var hasVideo = false
+        val urls = lines.filter { it.startsWith("UMD ") }.mapNotNull { line ->
+            val parts = line.trim().split(' ')
+            parts.getOrNull(2)?.also {
+                if (parts[1] == "A") song = it
+                if (parts[1] == "V") hasVideo = true
+            }
+        }
+        // With videos the song is already in them.
+        val kept = if (hasVideo) urls - listOfNotNull(song).toSet() else urls
+        return if (kept.isEmpty()) null else Info(kept, song?.takeIf { it in kept })
     }
 
     fun friendlyError(log: String, url: String): String {

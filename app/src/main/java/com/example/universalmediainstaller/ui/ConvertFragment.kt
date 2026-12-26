@@ -33,6 +33,7 @@ import com.example.universalmediainstaller.convert.FFmpegArgs
 import com.example.universalmediainstaller.convert.InputInfo
 import com.example.universalmediainstaller.convert.InputKind
 import com.example.universalmediainstaller.databinding.FragmentConvertBinding
+import com.example.universalmediainstaller.pdf.PdfActivity
 import com.example.universalmediainstaller.player.PlayerActivity
 import com.example.universalmediainstaller.util.FormatHelper
 import com.google.android.material.snackbar.Snackbar
@@ -70,6 +71,8 @@ class ConvertFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         b.pickCard.setOnClickListener { openPicker() }
+        b.btnClear.setOnClickListener { clearInputs() }
+        b.pdfCard.setOnClickListener { startActivity(PdfActivity.intent(requireContext())) }
         b.opDropdown.setOnItemClickListener { _, _, position, _ -> selectOp(ops[position]) }
         b.optionDropdown.setOnItemClickListener { _, _, position, _ ->
             option = options.getOrNull(position) ?: ""
@@ -111,14 +114,22 @@ class ConvertFragment : Fragment() {
         _binding = null
     }
 
-    private fun openPicker() = picker.launch(arrayOf("video/*", "audio/*", "image/*"))
+    private fun openPicker() = picker.launch(arrayOf("video/*", "audio/*", "image/*", "application/pdf"))
 
     // ------------------------------------------------------------------ input
 
     private fun loadInputs(uris: List<Uri>) {
+        val resolver = requireContext().contentResolver
+        val types = uris.associateWith { runCatching { resolver.getType(it) }.getOrNull().orEmpty() }
+        if ("application/pdf" in types.values) {
+            // PDFs have their own screen; photos chosen with them become sheets.
+            startActivity(PdfActivity.intent(requireContext(), uris.filter { types[it] == "application/pdf" || types[it]!!.startsWith("image/") }))
+            return
+        }
         b.inputName.text = getString(R.string.analyzing)
         b.inputMeta.text = ""
-        viewLifecycleOwner.lifecycleScope.launch {
+        loadJob?.cancel()
+        loadJob = viewLifecycleOwner.lifecycleScope.launch {
             val appContext = requireContext().applicationContext
             val infos = withContext(Dispatchers.IO) {
                 uris.mapNotNull { runCatching { readInfo(appContext, it) }.getOrNull() }
@@ -128,11 +139,8 @@ class ConvertFragment : Fragment() {
             val kind = infos.firstOrNull()?.kind
             val usable = infos.filter { it.kind == kind }
             if (usable.isEmpty()) {
-                inputs = emptyList()
-                binding.inputName.setText(R.string.convert_pick)
+                clearInputs()
                 binding.inputMeta.setText(R.string.convert_unsupported)
-                binding.optionsCard.isVisible = false
-                binding.btnConvert.isVisible = false
                 return@launch
             }
             if (usable.size < uris.size) {
@@ -141,6 +149,25 @@ class ConvertFragment : Fragment() {
             inputs = usable
             renderInputs()
         }
+    }
+
+    private var loadJob: Job? = null
+
+    /** Leaves the tab as if it had just been opened. The file itself is not touched, nor a conversion under way. */
+    private fun clearInputs() {
+        loadJob?.cancel()
+        stripJob?.cancel()
+        closePreview()
+        inputs = emptyList()
+        op = null
+        b.inputIcon.setImageResource(R.drawable.ic_file_upload)
+        b.inputName.setText(R.string.convert_pick)
+        b.inputMeta.setText(R.string.convert_pick_hint)
+        b.btnClear.isVisible = false
+        b.trimSection.isVisible = false
+        b.optionsCard.isVisible = false
+        b.btnConvert.isVisible = false
+        if (!ConvertRepository.isBusy) ConvertRepository.set(null)
     }
 
     private fun readInfo(ctx: Context, uri: Uri): InputInfo? {
@@ -216,6 +243,7 @@ class ConvertFragment : Fragment() {
 
         loadStrip(info)
 
+        b.btnClear.isVisible = true
         b.optionsCard.isVisible = true
         b.btnConvert.isVisible = true
         selectOp(ops.first())

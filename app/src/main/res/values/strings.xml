@@ -201,6 +201,7 @@
     <string name="gallery_files">%1$d archivos</string>
     <string name="gallery_files_done">%1$d listos</string>
     <string name="gallery_saved">%1$d archivos</string>
+    <string name="photos_download">Descargar fotos</string>
     <string name="slideshow_download">Descargar video</string>
     <string name="slideshow_details">Las fotos y la música se guardan juntas en un video.</string>
     <string name="profile_photo">Foto de perfil</string>
@@ -307,7 +308,8 @@
         <item>#Descargar</item>
         <item>Videos, audio y fotos de YouTube, TikTok, Instagram, Facebook, X, Pinterest, Reddit y más de 1000 sitios</item>
         <item>Elección de calidad y formato: video, solo audio o GIF</item>
-        <item>Publicaciones de fotos de TikTok guardadas como un video con su música</item>
+        <item>Publicaciones de fotos de TikTok e Instagram como un video con su música, o solo las fotos sin audio</item>
+        <item>Vista previa con sonido antes de descargar, también de las publicaciones de fotos</item>
         <item>Fotos de perfil, historias y destacadas</item>
         <item>Playlists completas o solo los videos que elijas</item>
         <item>Subtítulos, portada, título y autor; una parte del video o separado por capítulos</item>
@@ -316,9 +318,15 @@
         <item>Inicio de sesión para publicaciones privadas o restringidas</item>
         <item>#Convertir</item>
         <item>Cambiar el formato de videos, audios e imágenes, uno o varios a la vez</item>
-        <item>Recortar con precisión, con vista previa y ondas de sonido</item>
+        <item>Recortar con precisión, con vista previa y ondas de sonido, y arrastrar el trozo elegido entero</item>
         <item>Extraer el audio, comprimir, unir, rotar y cambiar la velocidad</item>
         <item>Crear GIFs, quitar el sonido y sacar una foto de un video</item>
+        <item>#PDF</item>
+        <item>Ordenar las hojas arrastrándolas con el dedo, girarlas, eliminarlas y deshacer</item>
+        <item>Unir varios PDF y fotos en uno solo, o guardar solo las hojas que elijas</item>
+        <item>Pasar PDF a fotos JPG o PNG, y fotos a PDF</item>
+        <item>Abrir PDF con contraseña, si la conoces</item>
+        <item>Recibir PDF y fotos desde el menú Compartir de otras apps</item>
         <item>#Editor</item>
         <item>Unir varios videos y audios en una línea de tiempo con vistas previas y ondas de sonido</item>
         <item>Cortar, recortar, duplicar, ajustar el volumen y quitar silencios</item>
@@ -330,8 +338,9 @@
         <item>Máscaras con formas, dibujadas a mano, suavizadas o invertidas</item>
         <item>Exportar con la resolución y los FPS que elijas, o solo el audio</item>
         <item>#Biblioteca</item>
-        <item>Buscar, filtrar, compartir y eliminar tus archivos</item>
-        <item>Reproductor de video y audio incluido</item>
+        <item>Buscar, filtrar y eliminar tus archivos</item>
+        <item>Compartir en tus redes, con el texto de la publicación si quieres</item>
+        <item>Reproductor de video en bucle y de audio incluido</item>
         <item>Editar título, artista, álbum y portada</item>
     </string-array>
     <string-array name="about_tech">
@@ -342,6 +351,7 @@
         <item>youtubedl-android: yt-dlp y FFmpeg dentro de Android</item>
         <item>FFmpeg: conversión y exportación</item>
         <item>Media3 (ExoPlayer): reproducción</item>
+        <item>PDFBox: hojas de PDF</item>
         <item>Coil: imágenes</item>
         <item>WorkManager: tareas en segundo plano</item>
     </string-array>
@@ -407,7 +417,7 @@
     <string name="project_unreadable">No se pudo abrir %1$s.</string>
     <string name="convert_preview">Vista previa: toca para reproducir</string>
     <string name="convert_trim_view">Partes del archivo: arrastra los bordes para recortar</string>
-    <string name="convert_zoom_hint">Arrastra los bordes para cortar. Acerca con dos dedos para ver la onda de cerca.</string>
+    <string name="convert_zoom_hint">Arrastra los bordes para cortar y el centro para mover todo el trozo. Acerca con dos dedos para más precisión.</string>
     <string name="convert_start_back">Mover el inicio un poco antes</string>
     <string name="convert_start_forward">Mover el inicio un poco después</string>
     <string name="convert_end_back">Mover el final un poco antes</string>
@@ -416,4 +426,64 @@
     <string name="convert_trim_hint">Copia sin recodificar; un video puede empezar uno o dos segundos antes de lo marcado.</string>
     <string name="convert_frame_hint">Mueve la línea al momento exacto que quieres guardar como foto.</string>
     <string name="convert_frame_moment">Momento de la foto</string>
+    <string name="share_text">Texto de la publicación</string>
+    <string name="share_text_include">Enviar también el texto</string>
+    <string name="share_text_copy">Copiar texto</string>
+    <string name="share_text_copied">Texto copiado</string>
+    <string name="share_text_hint">Puedes editarlo. Algunas apps, como Instagram o TikTok, no lo reciben: cópialo y pégalo ahí.</string>
+    <string name="slideshow_details_instagram">Se guarda un video con las fotos y la música, y también las fotos por separado.</string>
+    <string name="slide_count">%1$d/%2$d</string>
+    <plurals name="pdf_info">
+        <item quantity="one">%1$d hoja</item>
+        <item quantity="other">%1$d hojas</item>
+    </plurals>
+    <string name="pdf_tools">Herramientas PDF</string>
+    <string name="pdf_tools_hint">Ordenar, unir, girar o eliminar hojas. Pasar PDF a fotos y fotos a PDF.</string>
+    <string name="pdf_share_label">PDF con TodoClip</string>
+    <string name="pdf_opening">Abriendo…</string>
+    <string name="pdf_saving">Guardando…</string>
+    <string name="pdf_progress">%1$s %2$d de %3$d</string>
+    <string name="pdf_failed">No se pudo completar. Prueba con menos hojas o revisa el espacio libre.</string>
+    <string name="pdf_not_opened">No se pudo abrir: %1$s</string>
+    <string name="pdf_wrong_password">Contraseña incorrecta</string>
+    <string name="pdf_password">Contraseña</string>
+    <string name="pdf_password_title">Este PDF tiene contraseña</string>
+    <plurals name="pdf_info_selected">
+        <item quantity="one">%1$d elegida de %2$d</item>
+        <item quantity="other">%1$d elegidas de %2$d</item>
+    </plurals>
+    <string name="pdf_page">Hoja %1$d</string>
+    <string name="pdf_hint">Toca para elegir. Mantén presionada una hoja y arrástrala para ordenar. Dos dedos cambian el tamaño.</string>
+    <string name="pdf_hint_selected">Arrastra una de las elegidas para mover todas juntas.</string>
+    <string name="pdf_empty">Elige uno o varios PDF, o fotos para hacer un PDF.</string>
+    <string name="pdf_pick">Elegir archivos</string>
+    <string name="pdf_add">Añadir</string>
+    <string name="pdf_rotate">Girar</string>
+    <string name="pdf_remove">Eliminar</string>
+    <string name="pdf_more">Más</string>
+    <string name="pdf_save">Guardar como…</string>
+    <string name="pdf_select_all">Elegir todas</string>
+    <string name="pdf_select_range">Elegir por número…</string>
+    <string name="pdf_select_none">Quitar selección</string>
+    <string name="pdf_range_hint">Por ejemplo: 1-3, 8</string>
+    <string name="pdf_range_bad">Escribe números de hoja, por ejemplo 1-3, 8</string>
+    <string name="pdf_view">Ver en grande</string>
+    <string name="pdf_move">Mover a la posición…</string>
+    <string name="pdf_move_hint">Número de hoja</string>
+    <string name="pdf_reverse">Invertir el orden</string>
+    <string name="pdf_a4">Fotos en hoja A4</string>
+    <string name="pdf_save_all">PDF con las %1$d hojas</string>
+    <string name="pdf_save_selected">PDF solo con las %1$d elegidas</string>
+    <string name="pdf_save_photos">%1$d hojas como fotos %2$s</string>
+    <string name="pdf_name_title">Guardar en Descargas</string>
+    <string name="pdf_name">Nombre</string>
+    <string name="pdf_saved">Guardado</string>
+    <string name="pdf_saved_photos">%1$d fotos guardadas. Están en la Biblioteca.</string>
+    <string name="pdf_leave_title">¿Salir sin guardar?</string>
+    <string name="pdf_leave_message">Se perderán los cambios. El archivo original no se toca.</string>
+    <string name="pdf_leave">Salir</string>
+    <string name="filter_pdf">PDF</string>
+    <string name="to_pdf">Pasar a PDF</string>
+    <string name="share_pdf">Enviar el PDF a…</string>
+    <string name="convert_clear">Quitar el archivo y empezar de nuevo</string>
 </resources>

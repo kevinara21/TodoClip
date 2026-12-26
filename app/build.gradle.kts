@@ -10,8 +10,8 @@ android {
         applicationId = "com.example.universalmediainstaller"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "4.0"
+        versionCode = 5
+        versionName = "4.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -67,6 +67,9 @@ dependencies {
     // The library has migrated to Maven Central with a new group ID.
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
+
+    // Reorders, removes and joins PDF pages without redrawing them
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 
     // Thumbnail loading
     implementation("io.coil-kt:coil:2.6.0")

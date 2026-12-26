@@ -357,6 +357,55 @@ class EditorTest {
         assertTrue(TikTokPhotos.isShortLink("https://vm.tiktok.com/ZM123/"))
     }
 
+    @Test fun slideshowTakesTheTallestShape() {
+        val size = TikTokPhotos::frameSize
+        assertEquals(1080 to 1440, size(listOf(1440 to 1440, 1080 to 1440))) // a square cover used to win
+        assertEquals(1080 to 1920, size(listOf(1080 to 1080, 1080 to 1920, 720 to 1280)))
+        assertEquals(1080 to 1920, size(listOf(1080 to 1080, 1080 to 4000)))
+        assertEquals(1080 to 1080, size(listOf(1080 to 1080, 1920 to 1080)).let { (w, h) -> w to h })
+        assertEquals(1920 to 1080, size(listOf(1920 to 1080, 1280 to 720)))
+        assertEquals(1080 to 1920, size(listOf(-1 to -1)))
+        assertEquals(0L to 30_000L, TikTokPhotos.excerpt(3, 30_000, 9_000))
+        assertEquals(45_000L to 15_000L, TikTokPhotos.excerpt(3, 180_000, 45_000))
+        assertEquals(140_000L to 40_000L, TikTokPhotos.excerpt(10, 180_000, 170_000))
+        assertEquals("Instagram [123].mp4", TikTokPhotos.videoName("123_456", "Instagram"))
+    }
+
+    /** A square cover and vertical pictures: the vertical ones must fill the video. */
+    @Test fun mixedShapesWithFfmpeg() {
+        assumeTrue(runCatching { ProcessBuilder("ffmpeg", "-version").start().waitFor() == 0 }.getOrDefault(false))
+        val d = tmp.newFolder()
+        val sizes = listOf(1440 to 1440, 1080 to 1440)
+        val photos = sizes.mapIndexed { i, (w, h) ->
+            File(d, "$i.png").also { exec("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=white:s=${w}x$h", "-frames:v", "1", it.path) }
+        }
+        val song = File(d, "song.mp3")
+        exec("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=f=500:d=8", "-af", "volume='if(lt(t,4),0,4)':eval=frame", song.path)
+        val dir = tmp.newFolder(); val out = File(dir, "out.mp4")
+        val plan = EditorRenderer.slideshow(photos, song, 4_000, TikTokPhotos.frameSize(sizes), dir, out, 4_000)
+        plan.lists.forEach { (f, t) -> f.writeText(t) }
+        plan.steps.forEach { exec("ffmpeg", *it.args.toTypedArray()) }
+        assertEquals("1080,1440", probe(out, "v:0", "stream=width,height"))
+        assertTrue(loudness(peaksOf(out), 500) > 5000) // the song starts where it was asked
+        fun corner(at: String): Int {
+            val raw = File(dir, "c$at.raw")
+            exec("ffmpeg", "-v", "error", "-ss", at, "-i", out.path, "-frames:v", "1", "-vf", "crop=2:2:0:0,format=gray", "-f", "rawvideo", raw.path)
+            return raw.readBytes()[0].toInt() and 0xFF
+        }
+        assertTrue(corner("1") < 30)   // the square one has bars above and below
+        assertTrue(corner("3") > 220)  // the vertical one fills everything
+    }
+
+    @Test fun instagramKinds() {
+        val pic = "https://x.cdn/a.jpg?s=1"; val song = "https://x.cdn/m.mp4?s=2"; val clip = "https://x.cdn/v.mp4?s=3"
+        val post = com.example.universalmediainstaller.gallery.GalleryDl.parseKinds(listOf("noise", "UMD I $pic ", "UMD I $pic&b ", "UMD A $song I https://x.cdn/cover.jpg "))!!
+        assertEquals(listOf(pic, "$pic&b", song), post.urls)
+        assertEquals(song, post.song)
+        val mixed = com.example.universalmediainstaller.gallery.GalleryDl.parseKinds(listOf("UMD I $pic ", "UMD V $clip I $pic ", "UMD A $song "))!!
+        assertEquals(listOf(pic, clip), mixed.urls)
+        assertEquals(null, com.example.universalmediainstaller.gallery.GalleryDl.parseKinds(emptyList()))
+    }
+
     @Test fun slideshowWithFfmpeg() {
         assumeTrue(runCatching { ProcessBuilder("ffmpeg", "-version").start().waitFor() == 0 }.getOrDefault(false))
         val d = tmp.newFolder()

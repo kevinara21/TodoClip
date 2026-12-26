@@ -194,6 +194,8 @@ class PlayerActivity : AppCompatActivity() {
         // Music shows a big icon instead of a black screen.
         val hasVideo = c.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO }
         b.audioArt.isVisible = !hasVideo && c.mediaItemCount > 0
+        // Videos start over when they end; music goes on to the next song.
+        if (!c.currentTracks.isEmpty) c.repeatMode = if (hasVideo) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -205,6 +207,8 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onStop() {
         b.playerView.player = null
+        // With the screen closed only the sound is left: let it end instead of repeating forever.
+        controller?.repeatMode = Player.REPEAT_MODE_OFF
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
         super.onStop()

@@ -1,5 +1,7 @@
 package com.example.universalmediainstaller.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -10,12 +12,15 @@ import android.view.ViewGroup
 import android.widget.Toast
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.core.view.isVisible
 import com.example.universalmediainstaller.R
+import com.example.universalmediainstaller.core.AppSettings
+import com.example.universalmediainstaller.core.Captions
 import com.example.universalmediainstaller.databinding.ItemShareAppBinding
 import com.example.universalmediainstaller.databinding.SheetShareBinding
 import com.google.android.material.bottomsheet.BottomSheetDialog
 
-/** "Compartir en…": sends the file alone, with no text, to an app that takes it. */
+/** "Compartir en…": sends the file, and what the post said if the user wants, to an app that takes it. */
 object ShareSheet {
     /** Social networks first, in this order; everything else follows by name. */
     private val social = listOf(
@@ -26,8 +31,9 @@ object ShareSheet {
 
     private class Target(val component: ComponentName, val label: CharSequence, val icon: android.graphics.drawable.Drawable)
 
-    private fun intent(uri: Uri, mime: String) = Intent(Intent.ACTION_SEND).setType(mime.ifBlank { "*/*" })
+    private fun intent(uri: Uri, mime: String, text: String = "") = Intent(Intent.ACTION_SEND).setType(mime.ifBlank { "*/*" })
         .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        .apply { if (text.isNotBlank()) putExtra(Intent.EXTRA_TEXT, text) }
 
     fun show(ctx: Context, uri: Uri, mime: String) {
         val pm = ctx.packageManager
@@ -52,13 +58,25 @@ object ShareSheet {
             when {
                 mime.startsWith("video/") -> R.string.share_video
                 mime.startsWith("audio/") -> R.string.share_audio
+                mime == "application/pdf" -> R.string.share_pdf
                 else -> R.string.share_image
             }
         )
+        val caption = Captions.of(ctx, uri.toString())
+        fun showText() { b.shareTextLayout.isVisible = b.shareTextSwitch.isChecked && caption.isNotEmpty() }
+        b.shareTextSwitch.isVisible = caption.isNotEmpty()
+        b.shareTextSwitch.isChecked = AppSettings.shareText(ctx)
+        b.shareTextSwitch.setOnCheckedChangeListener { _, on -> AppSettings.setShareText(ctx, on); showText() }
+        b.shareText.setText(caption)
+        b.shareTextLayout.setEndIconOnClickListener {
+            ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("text", b.shareText.text.toString()))
+            Toast.makeText(ctx, R.string.share_text_copied, Toast.LENGTH_SHORT).show()
+        }
+        showText()
         b.shareApps.layoutManager = GridLayoutManager(ctx, 4)
         b.shareApps.adapter = Adapter(targets) { t ->
             dialog.dismiss()
-            runCatching { ctx.startActivity(intent(uri, mime).setComponent(t.component)) }
+            runCatching { ctx.startActivity(intent(uri, mime, if (b.shareTextLayout.isVisible) b.shareText.text.toString().trim() else "").setComponent(t.component)) }
                 .onFailure { Toast.makeText(ctx, R.string.share_failed, Toast.LENGTH_SHORT).show() }
         }
         dialog.show()

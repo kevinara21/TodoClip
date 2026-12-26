@@ -77,7 +77,9 @@ data class DownloadSettings(
     /** Photos / carousels / stories: downloaded with gallery-dl as they are, no format choice. */
     val gallery: Boolean = false,
     /** How many files the analysis found, for the progress bar (0 = unknown). */
-    val galleryCount: Int = 0
+    val galleryCount: Int = 0,
+    /** Of a photo post with music, only the pictures. */
+    val photosOnly: Boolean = false
 ) {
     val hasSection get() = sectionStart >= 0 && sectionEnd > sectionStart
 }

@@ -39,6 +39,7 @@ object MediaStorage {
         mime.startsWith("audio/") -> "Música"
         mime.startsWith("video/") -> "Videos"
         mime.startsWith("image/") -> "Imágenes"
+        mime == "application/pdf" -> "PDF"
         else -> "Otros"
     }
 

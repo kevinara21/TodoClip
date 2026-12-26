@@ -9,14 +9,18 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.ImageView
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
+import coil.imageLoader
 import coil.load
+import coil.request.ImageRequest
 import com.example.universalmediainstaller.R
 import com.example.universalmediainstaller.core.AppLog
 import com.example.universalmediainstaller.core.AppSettings
@@ -66,6 +70,9 @@ class DownloadFragment : Fragment() {
 
         /** Video formats first, then audio. */
         val ALL_FORMATS = Formats.VIDEO + Formats.AUDIO
+
+        const val SLIDE_MS = 2500L
+        const val SLIDES_HEIGHT_DP = 320
     }
 
     private var _binding: FragmentDownloadBinding? = null
@@ -180,6 +187,7 @@ class DownloadFragment : Fragment() {
                 else -> enqueue()
             }
         }
+        b.btnPhotos.setOnClickListener { enqueueGallery(photosOnly = true) }
         b.btnHistory.setOnClickListener { HistorySheet.show(this) }
         b.btnProfilePhoto.setOnClickListener {
             b.urlInput.setText(ProfilePhoto.linkFor(lastAnalyzedUrl ?: return@setOnClickListener) ?: return@setOnClickListener)
@@ -213,7 +221,55 @@ class DownloadFragment : Fragment() {
         if (sources.isNotEmpty() && AppSettings.previewSound(requireContext()) && isResumed && !isHidden) soundPreview?.play(sources)
     }
 
+    private var slidesJob: Job? = null
+    private var slide = 0
+
+    /** Shows the photos of a post whole and one after another, like the video will. A tap goes to the next. */
+    private fun showSlides(photos: List<String>) {
+        slidesJob?.cancel()
+        slide = 0
+        b.thumbnail.scaleType = ImageView.ScaleType.FIT_CENTER
+        b.thumbnail.updateLayoutParams { height = (SLIDES_HEIGHT_DP * resources.displayMetrics.density).toInt() }
+        fun show() {
+            val before = b.thumbnail.drawable
+            b.thumbnail.load(photos[slide]) {
+                placeholder(before)
+                error(before)
+            }
+            b.durationBadge.isVisible = photos.size > 1
+            b.durationBadge.text = getString(R.string.slide_count, slide + 1, photos.size)
+            // Ready by the time it is its turn.
+            val ctx = requireContext()
+            photos.getOrNull(slide + 1)?.let { ctx.imageLoader.enqueue(ImageRequest.Builder(ctx).data(it).size(b.thumbnail.width.coerceAtLeast(480)).build()) }
+        }
+        fun run(first: Boolean) {
+            slidesJob?.cancel()
+            slidesJob = viewLifecycleOwner.lifecycleScope.launch {
+                if (!first) { slide = (slide + 1) % photos.size }
+                show()
+                while (photos.size > 1) {
+                    delay(SLIDE_MS)
+                    if (isHidden || !isResumed) continue
+                    slide = (slide + 1) % photos.size
+                    show()
+                }
+            }
+        }
+        run(true)
+        if (photos.size > 1) b.thumbnail.setOnClickListener { run(false) }
+    }
+
+    private fun clearSlides() {
+        slidesJob?.cancel()
+        slidesJob = null
+        b.thumbnail.setOnClickListener(null)
+        b.thumbnail.isClickable = false
+        b.thumbnail.scaleType = ImageView.ScaleType.CENTER_CROP
+        b.thumbnail.updateLayoutParams { height = (190 * resources.displayMetrics.density).toInt() }
+    }
+
     private fun clearSound() {
+        clearSlides()
         soundPreview?.stop()
         soundSources = emptyList()
         b.btnSound.isVisible = false
@@ -312,6 +368,7 @@ class DownloadFragment : Fragment() {
             g != null -> getString(R.string.gallery_download, g.urls.size)
             else -> getString(R.string.download)
         }
+        b.btnPhotos.isVisible = g != null && isSlideshow(g)
         // Photos are saved as they are: no format or quality to choose.
         b.optionsCard.isVisible = g == null
     }
@@ -502,6 +559,7 @@ class DownloadFragment : Fragment() {
         fun ask(extra: List<Pair<String, String>>) = YoutubeDLRequest(url).apply {
             addOption("--no-playlist")
             addOption("--dump-json")
+            addOption("--paths", "temp:" + appContext.cacheDir.absolutePath)
             // The same choice "Máxima" makes, so the size shown is the one that will be saved.
             if (platform == Platform.TIKTOK) addOption("-S", "res,vcodec:h264,acodec:m4a")
             cookies?.let { addOption("--cookies", it.absolutePath) }
@@ -580,18 +638,21 @@ class DownloadFragment : Fragment() {
         if (_binding == null) return
         b.infoTitle.text = galleryTitle(url, info)
         b.infoSubtitle.text = PlatformDetector.detect(url).label
-        b.infoDetails.text = getString(if (isSlideshow(info)) R.string.slideshow_details else R.string.gallery_details)
+        b.infoDetails.text = getString(
+            if (!isSlideshow(info)) R.string.gallery_details
+            else if (PlatformDetector.detect(url) == Platform.INSTAGRAM) R.string.slideshow_details_instagram else R.string.slideshow_details
+        )
         val thumb = info.firstImage
         b.thumbnail.isVisible = thumb != null
-        if (thumb != null) b.thumbnail.load(thumb) { crossfade(true) }
+        if (thumb != null) showSlides(info.pictures)
         setupSection(0)
         refreshDownloadButton()
         // A photo post brings its song.
-        offerSound(if (isSlideshow(info)) info.urls.filter { GalleryDl.kindOf(it) == GalleryDl.Kind.OTHER }.map { StreamSource(it) } else emptyList())
+        offerSound(if (isSlideshow(info)) listOfNotNull(info.song).map { StreamSource(it) } else emptyList())
     }
 
     private fun isSlideshow(g: GalleryDl.Info) =
-        g.isSlideshow && PlatformDetector.detect(lastAnalyzedUrl.orEmpty()) == Platform.TIKTOK
+        g.isSlideshow && PlatformDetector.detect(lastAnalyzedUrl.orEmpty()) in setOf(Platform.TIKTOK, Platform.INSTAGRAM)
 
     /** e.g. "3 fotos y 1 video" (or "300+ archivos" when the list was cut). */
     private fun galleryTitle(url: String, info: GalleryDl.Info): String {
@@ -609,10 +670,12 @@ class DownloadFragment : Fragment() {
         return listOfNotNull(kind, what).joinToString(" · ") + if (info.urls.size >= 300) "+" else ""
     }
 
-    private fun enqueueGallery() {
+    private fun enqueueGallery(photosOnly: Boolean = false) {
         val url = currentUrl() ?: return
         val g = gallery ?: return
-        val settings = AppSettings.defaultSettings(requireContext()).copy(gallery = true, galleryCount = g.urls.size)
+        val settings = AppSettings.defaultSettings(requireContext()).copy(
+            gallery = true, galleryCount = if (photosOnly) g.images else g.urls.size, photosOnly = photosOnly
+        )
         val platform = PlatformDetector.detect(url)
         val added = Downloads.enqueue(
             requireContext().applicationContext, url, settings,
