@@ -78,8 +78,8 @@ TodoClip es una aplicación para Android que reúne en un mismo lugar las tareas
 ### Compilación
 
 ```bash
-git clone https://github.com/kevinara21/UMD.git
-cd UMD
+git clone https://github.com/kevinara21/TodoClip.git
+cd TodoClip
 ./gradlew :app:assembleDebug
 ```
 
