@@ -86,65 +86,118 @@ class StageView @JvmOverloads constructor(context: Context, attrs: AttributeSet?
 
     /** Shown instead of [project] while something is being adjusted. */
     var draft: EditorProject? = null
-        set(value) { field = value; invalidate() }
+        set(value) { field = value; refreshColour(); invalidate() }
 
     /** Where the video is playing, to draw clips with effects from its pictures. */
     var video: () -> TextureView? = { null }
+    private val worker = EffectsWorker { invalidate() }
+
+    /** A copy of what the video showed at picture number [grabbed]; [frames] is the one it shows now. */
     private var picture: Bitmap? = null
+    private var grabbed = -1L
+    private var frames = 0L
     private var grabbing = false
-    private val grab = object : Runnable {
-        override fun run() {
+
+    /** The video under this view shows another picture. */
+    fun onVideoFrame() {
+        frames++
+        clipToProcess()?.let { askPicture(it) }
+    }
+
+    /** Colour alone is left to the graphics chip; only blur, glow and masks need a copy of the picture. */
+    private fun clipToProcess(): Clip? {
+        val p = shown()
+        if (!p.hasVideo) return null
+        return p.mainClipAt(positionMs)?.takeIf { it.mask != null || !it.poseAt(positionMs).fx.isColourOnly }
+    }
+
+    private fun askPicture(c: Clip) {
+        // While the last one is being prepared a new one would only be thrown away.
+        if (grabbing || grabbed == frames || worker.isBusy(c.id)) return
+        grabbing = true
+        post {
             grabbing = false
-            if (!isAttachedToWindow || !isShown || clipWithEffects() == null) return
+            val now = clipToProcess()
             val v = video()
-            if (v != null && v.isAvailable && v.width > 0 && v.height > 0) {
-                val k = min(1f, 540f / min(v.width, v.height))
-                val w = (v.width * k).toInt().coerceAtLeast(1)
-                val h = (v.height * k).toInt().coerceAtLeast(1)
-                val b = picture?.takeIf { it.width == w && it.height == h } ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                v.getBitmap(b)
-                picture = b
-            }
+            if (now == null || worker.isBusy(now.id) || !isShown || v == null || !v.isAvailable || v.width <= 0 || v.height <= 0) return@post
+            val k = min(1f, 400f / min(v.width, v.height))
+            val w = (v.width * k).toInt().coerceAtLeast(1)
+            val h = (v.height * k).toInt().coerceAtLeast(1)
+            val b = picture?.takeIf { it.width == w && it.height == h } ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            v.getBitmap(b)
+            picture = b
+            grabbed = frames
             invalidate()
         }
     }
 
-    private fun clipWithEffects(): Clip? {
-        val p = shown()
-        if (!p.hasVideo) return null
-        return p.mainClipAt(positionMs)?.takeIf { it.mask != null || !it.poseAt(positionMs).fx.isNone }
-    }
-
-    /** Covers the video with the same picture, effects included. */
+    /** Covers the video with the same picture, effects included, as soon as it is ready. */
     private fun drawClip(canvas: Canvas) {
-        val c = clipWithEffects() ?: return
-        if (!grabbing) {
-            grabbing = true
-            postDelayed(grab, 30)
-        }
+        val c = clipToProcess() ?: return
+        askPicture(c)
         val b = picture ?: return
         if (!place(shown(), c.id)) return
+        val pose = c.poseAt(positionMs)
+        if (pose.scale <= 0.001f) return
+        val w = rect.width()
+        val h = rect.height()
+        val fw = width
+        val fh = height
+        val key = listOf(pose.fx, c.mask, w, h, pose.scale, grabbed)
+        val done = worker.get(c.id, key) {
+            { r -> LayerRenderer.Ready(key, r.pictureWithEffects(fw, fh, b, w, h, c.mask, pose)) }
+        } ?: return
         canvas.drawColor(Color.BLACK)
-        renderer.drawPicture(canvas, width, height, b, rect.width(), rect.height(), c, c.poseAt(positionMs))
+        val save = canvas.save()
+        canvas.concat(matrix2)
+        processed.alpha = (pose.alpha * 255).toInt()
+        canvas.drawBitmap(done.bitmap, null, rect, processed)
+        canvas.restoreToCount(save)
+    }
+
+    private val processed = Paint(Paint.FILTER_BITMAP_FLAG)
+    private var colour = Fx.NONE
+
+    /** Lets the graphics chip change the colours of the video while it plays. */
+    private fun refreshColour() {
+        val v = video() ?: return
+        val p = shown()
+        val c = if (p.hasVideo) p.mainClipAt(positionMs) else null
+        val fx = c?.poseAt(positionMs)?.fx?.takeIf { it.isColourOnly && c.mask == null } ?: Fx.NONE
+        if (fx == colour) return
+        colour = fx
+        v.setLayerPaint(if (fx.isNone) null else Paint().apply { colorFilter = renderer.colourOf(fx) })
+    }
+
+    /** What is on screen now with effects of its own; the rest is forgotten. */
+    private fun forgetOthers(p: EditorProject) {
+        val ids = HashSet<Long>()
+        p.mainClipAt(positionMs)?.let { ids += it.id }
+        p.layers.forEach { if (it.isActiveAt(positionMs)) ids += it.id }
+        worker.keepOnly(ids)
     }
 
     var listener: Listener? = null
     var project = EditorProject()
-        set(value) { field = value; live = null; invalidate() }
+        set(value) { field = value; live = null; refreshColour(); invalidate() }
     var selected: Long? = null
         set(value) { field = value; invalidate() }
     var positionMs = 0L
-        set(value) { field = value; invalidate() }
+        set(value) { field = value; refreshColour(); invalidate() }
 
     /** An unsaved change to one item. */
     private var live: Pair<Long, Pose>? = null
 
     fun showLive(id: Long, pose: Pose?) {
         live = pose?.let { id to it }
+        refreshColour()
         invalidate()
     }
 
-    private val renderer = LayerRenderer().apply { videoFrame = { layerPicture(it) } }
+    private val renderer = LayerRenderer().also {
+        it.videoFrame = { l -> layerPicture(l) }
+        it.worker = worker
+    }
 
     /** What a video layer shows now. */
     var layerPicture: (Layer) -> Bitmap? = { null }
@@ -166,6 +219,7 @@ class StageView @JvmOverloads constructor(context: Context, attrs: AttributeSet?
     override fun onDraw(canvas: Canvas) {
         val p = shown()
         if (!p.hasVideo) return
+        forgetOthers(p)
         drawClip(canvas)
         val k = sketch
         if (k != null) {
@@ -294,6 +348,15 @@ class StageView @JvmOverloads constructor(context: Context, attrs: AttributeSet?
         matrix2.postRotate(pose.rotation)
         matrix2.postTranslate(pose.x * width, pose.y * height)
         return true
+    }
+
+    /** Width and height of a layer at scale 1, as parts of the frame's short side; null when it cannot be seen now. */
+    fun sizeOf(id: Long): Pair<Float, Float>? {
+        val side = min(width, height).toFloat()
+        val layer = project.layer(id) ?: return null
+        if (side <= 0 || !place(project, id)) return null
+        val unit = side / LayerRenderer.UNIT
+        return if (layer.kind == LayerKind.AUDIO) null else rect.width() * unit / side to rect.height() * unit / side
     }
 
     private fun hit(x: Float, y: Float): Long? = project.layers.lastOrNull { l ->

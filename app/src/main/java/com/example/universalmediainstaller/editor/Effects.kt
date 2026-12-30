@@ -1,6 +1,6 @@
 package com.example.universalmediainstaller.editor
 
-import kotlin.math.max
+import java.util.stream.IntStream
 import kotlin.math.min
 import kotlin.math.sqrt
 
@@ -9,6 +9,8 @@ data class Fx(
     val blur: Float = 0f, val glow: Float = 0f, val brightness: Float = 0f, val contrast: Float = 0f, val saturation: Float = 0f
 ) {
     val isNone get() = this == NONE
+    /** Without blur or glow the graphics chip can apply it by itself. */
+    val isColourOnly get() = blur == 0f && glow == 0f
 
     companion object {
         val NONE = Fx()
@@ -72,35 +74,52 @@ object Blur {
     fun box(px: IntArray, w: Int, h: Int, radius: Float, clamp: Boolean) {
         val tmp = IntArray(px.size)
         repeat(3) {
-            for (y in 0 until h) line(px, tmp, y * w, 1, w, radius, clamp)
-            for (x in 0 until w) line(tmp, px, x, w, h, radius, clamp)
+            pass(px, tmp, w, h, radius, clamp)
+            pass(tmp, px, h, w, radius, clamp)
         }
     }
 
-    private fun line(src: IntArray, dst: IntArray, start: Int, step: Int, n: Int, radius: Float, clamp: Boolean) {
+    /** Blurs the rows of [src] and leaves them as the columns of [dst]: reading always goes in order, which is much faster. */
+    private fun pass(src: IntArray, dst: IntArray, w: Int, h: Int, radius: Float, clamp: Boolean) {
         val r = radius.toInt()
         val f = radius - r
         val k = 1 / (2 * r + 1 + 2 * f)
-        fun at(i: Int) = if (i in 0 until n) src[start + i * step] else if (clamp) src[start + max(0, min(n - 1, i)) * step] else 0
-        var a = 0; var b = 0; var c = 0; var d = 0
-        for (i in -r..r) {
-            val p = at(i)
-            a += p ushr 24; b += p shr 16 and 255; c += p shr 8 and 255; d += p and 255
-        }
-        for (i in 0 until n) {
-            val p = at(i - r - 1)
-            val q = at(i + r + 1)
-            // The two pixels just outside count only for the decimal part of the radius.
-            val e = ((a + f * ((p ushr 24) + (q ushr 24))) * k + 0.5f).toInt()
-            val g = ((b + f * ((p shr 16 and 255) + (q shr 16 and 255))) * k + 0.5f).toInt()
-            val m = ((c + f * ((p shr 8 and 255) + (q shr 8 and 255))) * k + 0.5f).toInt()
-            val o = ((d + f * ((p and 255) + (q and 255))) * k + 0.5f).toInt()
-            dst[start + i * step] = (e shl 24) or (g shl 16) or (m shl 8) or o
-            val out = at(i - r)
-            a += (q ushr 24) - (out ushr 24)
-            b += (q shr 16 and 255) - (out shr 16 and 255)
-            c += (q shr 8 and 255) - (out shr 8 and 255)
-            d += (q and 255) - (out and 255)
+        // No row needs another one, so they are shared out among the cores.
+        val parts = if (w * h < 20_000) 1 else min(h, CORES)
+        val part = { n: Int -> rows(src, dst, w, h, h * n / parts, h * (n + 1) / parts, r, f, k, clamp) }
+        if (parts == 1) part(0) else IntStream.range(0, parts).parallel().forEach { part(it) }
+    }
+
+    private val CORES = Runtime.getRuntime().availableProcessors().coerceIn(1, 6)
+
+    private fun rows(src: IntArray, dst: IntArray, w: Int, h: Int, from: Int, until: Int, r: Int, f: Float, k: Float, clamp: Boolean) {
+        for (y in from until until) {
+            val row = y * w
+            val first = if (clamp) src[row] else 0
+            val last = if (clamp) src[row + w - 1] else 0
+            var a = 0; var b = 0; var c = 0; var d = 0
+            for (i in -r..r) {
+                val p = if (i < 0) first else if (i < w) src[row + i] else last
+                a += p ushr 24; b += p shr 16 and 255; c += p shr 8 and 255; d += p and 255
+            }
+            var to = y
+            for (x in 0 until w) {
+                val p = if (x > r) src[row + x - r - 1] else first
+                val q = if (x + r + 1 < w) src[row + x + r + 1] else last
+                val out = if (x >= r) src[row + x - r] else first
+                val pa = p ushr 24; val pb = p shr 16 and 255; val pc = p shr 8 and 255; val pd = p and 255
+                val qa = q ushr 24; val qb = q shr 16 and 255; val qc = q shr 8 and 255; val qd = q and 255
+                // The two pixels just outside count only for the decimal part of the radius.
+                dst[to] = ((a + f * (pa + qa)) * k + 0.5f).toInt() shl 24 or
+                    (((b + f * (pb + qb)) * k + 0.5f).toInt() shl 16) or
+                    (((c + f * (pc + qc)) * k + 0.5f).toInt() shl 8) or
+                    ((d + f * (pd + qd)) * k + 0.5f).toInt()
+                a += qa - (out ushr 24)
+                b += qb - (out shr 16 and 255)
+                c += qc - (out shr 8 and 255)
+                d += qd - (out and 255)
+                to += h
+            }
         }
     }
 }

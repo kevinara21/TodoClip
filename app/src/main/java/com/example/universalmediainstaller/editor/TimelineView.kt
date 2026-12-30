@@ -13,6 +13,7 @@ import android.view.ScaleGestureDetector
 import android.view.View
 import android.widget.OverScroller
 import com.example.universalmediainstaller.R
+import com.example.universalmediainstaller.convert.SpeedOption
 import com.example.universalmediainstaller.util.FormatHelper
 import com.google.android.material.color.MaterialColors
 import kotlin.math.abs
@@ -274,11 +275,22 @@ class TimelineView @JvmOverloads constructor(context: Context, attrs: AttributeS
         }
         if (!isPicture) {
             text.color = waveColor
-            canvas.drawText(m.name, max(left, 0f) + 8 * dp, top + 13 * dp, text)
+            canvas.drawText(listOfNotNull(speedLabel(c.speed, c.pitch), m.name).joinToString(" · "), max(left, 0f) + 8 * dp, top + 13 * dp, text)
             text.color = textColor
         }
+        if (isPicture) speedLabel(c.speed, c.pitch)?.let { drawBadge(canvas, it, max(left, 0f) + 6 * dp, top + 4 * dp) }
         if (moving) canvas.drawColor(MaterialColors.compositeARGBWithAlpha(backColor, 150))
         canvas.restoreToCount(save)
+    }
+
+    private fun speedLabel(speed: Float, pitch: Float) = SpeedOption(speed, pitch).takeIf { !it.isNone }?.label
+
+    private fun drawBadge(canvas: Canvas, label: String, x: Float, y: Float) {
+        fill.color = 0xB3000000.toInt()
+        canvas.drawRoundRect(x, y, x + text.measureText(label) + 10 * dp, y + 17 * dp, 5 * dp, 5 * dp, fill)
+        text.color = -1
+        canvas.drawText(label, x + 5 * dp, y + 12.5f * dp, text)
+        text.color = textColor
     }
 
     private fun drawLayer(canvas: Canvas, l: Layer) {
@@ -316,6 +328,7 @@ class TimelineView @JvmOverloads constructor(context: Context, attrs: AttributeS
         canvas.drawRect(left, top, right, bottom, fill)
         if (l.kind == LayerKind.VIDEO) v?.let { drawThumbs(canvas, l.asClip(), m, it, left, right, top, bottom - top) }
         else v?.peaks?.let { drawWave(canvas, l.asClip(), it, left, right, top + dp, bottom - dp) }
+        speedLabel(l.speed, l.pitch)?.let { drawBadge(canvas, it, max(left, 0f) + 6 * dp, top + 2 * dp) }
         if (mode == Mode.MOVE && l.id == selected) canvas.drawColor(MaterialColors.compositeARGBWithAlpha(backColor, 150))
         canvas.restoreToCount(save)
     }
@@ -326,7 +339,7 @@ class TimelineView @JvmOverloads constructor(context: Context, attrs: AttributeS
     private fun keyTimes(p: EditorProject, id: Long?): List<Long> {
         p.layer(id)?.let { l -> return l.keys.map { l.startMs + it.atMs }.filter { it in l.startMs..l.endMs } }
         val c = p.clip(id) ?: return emptyList()
-        return c.keys.map { c.startMs + it.atMs - c.inMs }.filter { it in c.startMs..c.endMs }
+        return c.keys.map { c.timeOf(it.atMs) }.filter { it in c.startMs..c.endMs }
     }
 
     private fun drawKeys(canvas: Canvas, p: EditorProject) {
@@ -357,7 +370,7 @@ class TimelineView @JvmOverloads constructor(context: Context, attrs: AttributeS
         var x = left + if (left < 0) (-left / w).toInt() * w else 0f
         val end = min(right, width.toFloat())
         while (x < end) {
-            val source = c.inMs + ((x + w / 2 - left) / pxPerMs).toLong()
+            val source = c.inMs + ((x + w / 2 - left) / pxPerMs * c.speed).toLong()
             v.thumbs[(source / v.thumbStepMs).toInt().coerceIn(0, v.thumbs.size - 1)]?.let {
                 rect.set(x, top, x + w, top + h)
                 canvas.drawBitmap(it, null, rect, picture)
@@ -377,8 +390,8 @@ class TimelineView @JvmOverloads constructor(context: Context, attrs: AttributeS
         while (true) {
             val x = left + n * bar * 1.5f
             if (x >= min(right, width.toFloat())) break
-            val from = ((c.inMs + (x - left) / pxPerMs) / Waveform.BIN_MS).toInt()
-            val to = max(from + 1, ((c.inMs + (x - left + bar * 1.5f) / pxPerMs) / Waveform.BIN_MS).toInt())
+            val from = ((c.inMs + (x - left) / pxPerMs * c.speed) / Waveform.BIN_MS).toInt()
+            val to = max(from + 1, ((c.inMs + (x - left + bar * 1.5f) / pxPerMs * c.speed) / Waveform.BIN_MS).toInt())
             var peak = 0
             for (i in from until min(to, peaks.size)) if (peaks[i] > peak) peak = peaks[i].toInt()
             // Square root: quiet sounds stay visible next to loud ones.
@@ -586,13 +599,15 @@ class TimelineView @JvmOverloads constructor(context: Context, attrs: AttributeS
 
     private fun updateTrim(x: Float) {
         val delta = ((x - downX) / pxPerMs).toLong()
+        // Layers and the tracks count the time of the timeline; the edges of a clip, that of its file.
         project.layer(selected)?.let { l ->
             draft = if (mode == Mode.TRIM_START) project.trimLayer(l.id, l.startMs + delta, l.endMs) else project.trimLayer(l.id, l.startMs, l.endMs + delta)
             invalidate()
             return
         }
         val c = project.clip(selected) ?: return
-        val p = if (mode == Mode.TRIM_START) project.trim(c.id, c.inMs + delta, c.outMs) else project.trim(c.id, c.inMs, c.outMs + delta)
+        val inFile = fileTime(delta, c.speed)
+        val p = if (mode == Mode.TRIM_START) project.trim(c.id, c.inMs + inFile, c.outMs) else project.trim(c.id, c.inMs, c.outMs + inFile)
         draft = p
         // On the main track the start is fixed, so slide the view to keep the edge under the finger.
         if (mode == Mode.TRIM_START && project.isMain(c.id)) {

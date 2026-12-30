@@ -147,7 +147,7 @@ class EditorStore(private val ctx: Context) {
             l.forEach {
                 put(JSONObject().put("id", it.id).put("media", it.mediaId).put("in", it.inMs).put("out", it.outMs)
                     .put("start", it.startMs).put("volume", it.volume.toDouble()).put("base", toJson(it.base)).put("keys", toJson(it.keys))
-                    .putOpt("mask", it.mask?.let(::toJson)))
+                    .putOpt("mask", it.mask?.let(::toJson)).put("speed", it.speed.toDouble()).put("pitch", it.pitch.toDouble()))
             }
         }
         val used = p.pruned()
@@ -156,7 +156,7 @@ class EditorStore(private val ctx: Context) {
             media.put(JSONObject().put("id", it.id).put("name", it.name).put("path", it.path).put("video", it.isVideo)
                 .put("duration", it.durationMs).put("w", it.width).put("h", it.height).put("audio", it.hasAudio).put("fps", it.fps.toDouble()))
         }
-        val json = JSONObject().put("name", name).put("fps", p.fps).put("media", media).put("videoClips", clips(p.video)).put("audioClips", clips(p.audio))
+        val json = JSONObject().put("name", name).put("fps", p.fps).put("turned", p.turned).put("media", media).put("videoClips", clips(p.video)).put("audioClips", clips(p.audio))
             .put("layers", JSONArray().apply { p.layers.forEach { put(toJson(it)) } })
         dir.mkdirs()
         val tmp = File(dir, "project.tmp")
@@ -175,14 +175,15 @@ class EditorStore(private val ctx: Context) {
         fun clips(key: String) = o.getJSONArray(key).objects().map {
             Clip(it.getLong("id"), it.getString("media"), it.getLong("in"), it.getLong("out"), it.getLong("start"),
                 it.getDouble("volume").toFloat(), it.optJSONObject("base")?.let(::toPose) ?: Pose(),
-                it.optJSONArray("keys")?.let(::toKeys).orEmpty(), it.optJSONObject("mask")?.let(::toMask))
+                it.optJSONArray("keys")?.let(::toKeys).orEmpty(), it.optJSONObject("mask")?.let(::toMask),
+                it.optDouble("speed", 1.0).toFloat(), it.optDouble("pitch", 0.0).toFloat())
         }.filter { it.mediaId in media }
         // Projects saved before layers existed do not have them.
         val layers = o.optJSONArray("layers")?.objects().orEmpty().mapNotNull { runCatching { toLayer(it) }.getOrNull() }
             .filter { it.kind != LayerKind.IMAGE || File(it.imagePath).exists() }
             .filter { !it.kind.isMedia || it.mediaId in media }
         val video = clips("videoClips")
-        val p = EditorProject(media, video, clips("audioClips"), layers)
+        val p = EditorProject(media, video, clips("audioClips"), layers, turned = o.optBoolean("turned"))
         val saved = o.optInt("fps")
         if (saved > 0) p.copy(fps = saved).closeMainGaps() else {
             // From before projects had a rate: the closest to the first video, if it can be known.
@@ -226,6 +227,7 @@ class EditorStore(private val ctx: Context) {
         .put("keys", toJson(l.keys)).putOpt("mask", l.mask?.let(::toJson))
         .put("strokes", JSONArray().apply { l.strokes.forEach { put(toJson(it)) } })
         .put("media", l.mediaId).put("in", l.inMs).put("volume", l.volume.toDouble()).put("aspect", l.aspect.toDouble())
+        .put("speed", l.speed.toDouble()).put("pitch", l.pitch.toDouble())
 
     private fun toJson(keys: List<PoseKey>) = JSONArray().apply {
         keys.forEach { k ->
@@ -247,7 +249,8 @@ class EditorStore(private val ctx: Context) {
         toKeys(o.getJSONArray("keys")),
         Motion.valueOf(o.getString("enter")), Motion.valueOf(o.getString("exit")), Loop.valueOf(o.getString("loop")), o.getLong("motion"),
         o.optJSONObject("mask")?.let(::toMask), o.optJSONArray("strokes")?.objects().orEmpty().map(::toStroke),
-        o.optString("media"), o.optLong("in"), o.optDouble("volume", 1.0).toFloat(), o.optDouble("aspect", 1.0).toFloat()
+        o.optString("media"), o.optLong("in"), o.optDouble("volume", 1.0).toFloat(), o.optDouble("aspect", 1.0).toFloat(),
+        o.optDouble("speed", 1.0).toFloat(), o.optDouble("pitch", 0.0).toFloat()
     )
 
     private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }

@@ -52,11 +52,15 @@ data class Layer(
     val mediaId: String = "",
     val inMs: Long = 0,
     val volume: Float = 1f,
-    val aspect: Float = 1f
+    val aspect: Float = 1f,
+    /** As in [Clip]. */
+    val speed: Float = 1f,
+    val pitch: Float = 0f
 ) : Posed<Layer> {
     val endMs get() = startMs + durationMs
     /** The stretch of the file it plays. */
-    fun asClip() = Clip(id, mediaId, inMs, inMs + durationMs, startMs, volume)
+    fun asClip() = Clip(id, mediaId, inMs, inMs + fileTime(durationMs, speed), startMs, volume, speed = speed, pitch = pitch,
+        lengthMs = if (speed == 1f) 0 else durationMs)
     fun isActiveAt(ms: Long) = ms >= startMs && ms < endMs
 
     /** What is drawn: the pose with its animations, and how much of the text has been typed. */

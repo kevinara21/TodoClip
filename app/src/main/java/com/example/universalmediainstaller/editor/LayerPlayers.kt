@@ -101,7 +101,9 @@ class LayerPlayers(private val ctx: Context, private val holder: FrameLayout, pr
 
     private fun follow(s: Slot, l: Layer, ms: Long, playing: Boolean, exact: Boolean) {
         val active = l.isActiveAt(ms)
-        val want = (l.inMs + ms - l.startMs).coerceIn(l.inMs, l.inMs + l.durationMs)
+        val want = l.inMs + fileTime((ms - l.startMs).coerceIn(0L, l.durationMs), l.speed)
+        val parameters = EditorPlayer.parametersOf(l.speed, l.pitch)
+        if (s.player.playbackParameters != parameters) s.player.playbackParameters = parameters
         val now = SystemClock.elapsedRealtime()
         s.player.volume = l.volume
         if (playing && active) {

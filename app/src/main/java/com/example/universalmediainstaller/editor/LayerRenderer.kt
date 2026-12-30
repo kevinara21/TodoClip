@@ -62,6 +62,8 @@ class LayerRenderer {
         /** The strongest blur, and how far the glow reaches, in [UNIT]s. */
         private const val BLUR_UNITS = 60f
         private const val GLOW_UNITS = 26f
+        /** Longest side of what is blurred for the preview; nobody can tell once it is soft. */
+        private const val PREVIEW_PX = 640f
     }
 
     private val images = HashMap<String, Bitmap?>()
@@ -84,7 +86,7 @@ class LayerRenderer {
             val shown = layer.shownAt(ms)
             val p = shown.pose
             if (p.alpha <= 0.003f || p.scale <= 0.001f) continue
-            if (!p.fx.isNone || layer.mask != null) {
+            if (!p.fx.isColourOnly || layer.mask != null) {
                 drawWithEffects(canvas, width, height, layer, shown, unit)
                 continue
             }
@@ -93,11 +95,13 @@ class LayerRenderer {
             canvas.translate(p.x * frameW, p.y * frameH)
             canvas.rotate(p.rotation)
             canvas.scale(p.scale, p.scale)
-            if (p.alpha < 0.997f) {
+            if (p.alpha < 0.997f || !p.fx.isNone) {
                 // Room for outlines and shadows.
                 boundsOf(layer, frameW, rect)
                 rect.inset(-40f, -40f)
-                canvas.saveLayerAlpha(rect, (p.alpha * 255).toInt())
+                group.alpha = (p.alpha * 255).toInt()
+                group.colorFilter = colourOf(p.fx)
+                canvas.saveLayer(rect, group)
             }
             drawContent(canvas, layer, frameW, shown.typed)
             canvas.restoreToCount(save)
@@ -106,9 +110,18 @@ class LayerRenderer {
 
     // ------------------------------------------------------------------ effects
 
+    /** An item with its effects applied, [k] pixels for each of its own units. */
+    class Ready(val key: List<Any?>, val bitmap: Bitmap, val left: Float = 0f, val top: Float = 0f, val k: Float = 1f)
+
     /** The last result for each layer; most of the time nothing changes from one frame to the next. */
-    private class Ready(val key: List<Any?>, val bitmap: Bitmap, val left: Float, val top: Float, val scale: Float)
     private val ready = HashMap<Long, Ready>()
+
+    /**
+     * Set by the preview: blurring takes too long for the thread that draws the screen, so it is
+     * done apart, with fewer pixels, and what was ready last is shown meanwhile.
+     */
+    var worker: EffectsWorker? = null
+    private val group = Paint()
     private val pixels = Paint(Paint.FILTER_BITMAP_FLAG)
     private val screen = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SCREEN) }
     private val keep = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
@@ -119,10 +132,11 @@ class LayerRenderer {
         val box = RectF().also { boundsOf(layer, frameW, it) }
         // Never draws more pixels than one and a half frames, however big the layer gets.
         val real = unit * p.scale
-        val k = min(real, 1.5f * max(width, height) / max(box.width(), box.height()).coerceAtLeast(1f))
+        val soft = worker != null && !p.fx.isColourOnly
+        val k = min(real, (if (soft) PREVIEW_PX else 1.5f * max(width, height)) / max(box.width(), box.height()).coerceAtLeast(1f))
         val key = listOf(layer.copy(startMs = 0, base = Pose(), keys = emptyList()), p.fx, k, shown.typed, frameW, real,
             if (layer.kind == LayerKind.VIDEO) videoFrame(layer)?.generationId else null)
-        val r = ready[layer.id]?.takeIf { it.key == key } ?: run {
+        fun prepare(by: LayerRenderer): Ready {
             val blurPx = p.fx.blur * BLUR_UNITS * unit * k / real
             val glowPx = GLOW_UNITS * k
             // Pictures keep solid edges; everything else needs room around it.
@@ -130,18 +144,30 @@ class LayerRenderer {
             val pad = if (solid) 0f else 40 * k + 3 * blurPx + if (p.fx.glow > 0) 3 * glowPx else 0f
             val w = ceil(box.width() * k + 2 * pad).toInt().coerceAtLeast(1)
             val h = ceil(box.height() * k + 2 * pad).toInt().coerceAtLeast(1)
-            val bitmap = process(w, h, p.fx, blurPx, glowPx, solid, layer.mask, RectF(pad, pad, pad + box.width() * k, pad + box.height() * k)) { c ->
+            val bitmap = by.process(w, h, p.fx, blurPx, glowPx, solid, layer.mask, RectF(pad, pad, pad + box.width() * k, pad + box.height() * k)) { c ->
                 c.translate(pad - box.left * k, pad - box.top * k)
                 c.scale(k, k)
-                drawContent(c, layer, frameW, shown.typed)
+                by.drawContent(c, layer, frameW, shown.typed)
             }
-            ready.remove(layer.id)?.bitmap?.recycle()
-            Ready(key, bitmap, box.left * k - pad, box.top * k - pad, real / k).also { ready[layer.id] = it }
+            return Ready(key, bitmap, box.left * k - pad, box.top * k - pad, k)
+        }
+        val w = worker
+        val r = if (w != null) {
+            w.get(layer.id, key) {
+                // The player goes on writing on its picture.
+                val picture = if (layer.kind == LayerKind.VIDEO) videoFrame(layer)?.let { it.copy(Bitmap.Config.ARGB_8888, false) } else null
+                ({ by: LayerRenderer ->
+                    by.videoFrame = { picture }
+                    prepare(by).also { picture?.recycle() }
+                })
+            } ?: return
+        } else {
+            ready[layer.id]?.takeIf { it.key == key } ?: prepare(this).also { ready.put(layer.id, it)?.bitmap?.recycle() }
         }
         val save = canvas.save()
         canvas.translate(p.x * width, p.y * height)
         canvas.rotate(p.rotation)
-        canvas.scale(r.scale, r.scale)
+        canvas.scale(real / r.k, real / r.k)
         pixels.alpha = (p.alpha * 255).toInt()
         canvas.drawBitmap(r.bitmap, r.left, r.top, pixels)
         canvas.restoreToCount(save)
@@ -156,24 +182,31 @@ class LayerRenderer {
         canvas.scale(pose.scale, pose.scale)
         rect.set(-shownW / 2, -shownH / 2, shownW / 2, shownH / 2)
         pixels.alpha = (pose.alpha * 255).toInt()
-        if (pose.fx.isNone && clip.mask == null) {
+        if (pose.fx.isColourOnly && clip.mask == null) {
+            pixels.colorFilter = colourOf(pose.fx)
             canvas.drawBitmap(picture, null, rect, pixels)
+            pixels.colorFilter = null
         } else {
-            val k = min(1f, picture.width / (shownW * pose.scale)) * pose.scale
-            val limit = min(k, 1.5f * max(width, height) / max(shownW, shownH))
-            val w = (shownW * limit).toInt().coerceAtLeast(1)
-            val h = (shownH * limit).toInt().coerceAtLeast(1)
-            val unit = min(width, height) / UNIT * limit / pose.scale
-            val whole = RectF(0f, 0f, w.toFloat(), h.toFloat())
-            val done = process(w, h, pose.fx, pose.fx.blur * BLUR_UNITS * unit, GLOW_UNITS * unit, true, clip.mask, whole) { c ->
-                pixels.alpha = 255
-                c.drawBitmap(picture, null, whole, pixels)
-            }
+            val done = pictureWithEffects(width, height, picture, shownW, shownH, clip.mask, pose)
             pixels.alpha = (pose.alpha * 255).toInt()
             canvas.drawBitmap(done, null, rect, pixels)
             done.recycle()
         }
         canvas.restoreToCount(save)
+    }
+
+    /** The slow part of [drawPicture]: a copy of [picture] with the effects of [pose] and the [mask]. */
+    fun pictureWithEffects(width: Int, height: Int, picture: Bitmap, shownW: Float, shownH: Float, mask: Mask?, pose: Pose): Bitmap {
+        val k = min(1f, picture.width / (shownW * pose.scale)) * pose.scale
+        val limit = min(k, 1.5f * max(width, height) / max(shownW, shownH))
+        val w = (shownW * limit).toInt().coerceAtLeast(1)
+        val h = (shownH * limit).toInt().coerceAtLeast(1)
+        val unit = min(width, height) / UNIT * limit / pose.scale
+        val whole = RectF(0f, 0f, w.toFloat(), h.toFloat())
+        return process(w, h, pose.fx, pose.fx.blur * BLUR_UNITS * unit, GLOW_UNITS * unit, true, mask, whole) { c ->
+            pixels.alpha = 255
+            c.drawBitmap(picture, null, whole, pixels)
+        }
     }
 
     /** Draws [content] and applies, in order: colour, blur, mask and glow. [item] is where the item is in the result. */
@@ -205,7 +238,7 @@ class LayerRenderer {
         return out
     }
 
-    private fun colourOf(fx: Fx): ColorMatrixColorFilter? {
+    fun colourOf(fx: Fx): ColorMatrixColorFilter? {
         if (fx.brightness == 0f && fx.contrast == 0f && fx.saturation == 0f) return null
         val m = ColorMatrix().apply { setSaturation(1 + fx.saturation) }
         val k = 1 + fx.contrast

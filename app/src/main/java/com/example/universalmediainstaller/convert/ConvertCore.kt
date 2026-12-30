@@ -3,6 +3,7 @@ package com.example.universalmediainstaller.convert
 import android.content.Context
 import android.net.Uri
 import com.example.universalmediainstaller.editor.EditorExport
+import com.example.universalmediainstaller.editor.EditorRenderer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,7 +23,7 @@ enum class ConvertOp(val label: String, val optionLabel: String?, vararg val kin
     TRIM("Recortar", "Tipo de corte", InputKind.VIDEO, InputKind.AUDIO),
     MUTE("Eliminar el audio", null, InputKind.VIDEO),
     ROTATE("Rotar o voltear", "Giro", InputKind.VIDEO),
-    SPEED("Cambiar la velocidad", "Velocidad", InputKind.VIDEO, InputKind.AUDIO),
+    SPEED("Cambiar la velocidad y el tono", "Velocidad y tono", InputKind.VIDEO, InputKind.AUDIO),
     FRAME("Extraer una imagen del video", "Formato", InputKind.VIDEO),
     MERGE("Unir en un solo archivo", "Formato", InputKind.VIDEO, InputKind.AUDIO),
     CONVERT_AUDIO("Convertir formato de audio", "Formato", InputKind.AUDIO),
@@ -37,7 +38,8 @@ enum class ConvertOp(val label: String, val optionLabel: String?, vararg val kin
         TRIM -> listOf(CUT_EXACT, CUT_FAST)
         MUTE -> emptyList()
         ROTATE -> listOf(ROT_RIGHT, ROT_LEFT, ROT_180, FLIP_H, FLIP_V)
-        SPEED -> listOf("2×", "1.5×", "1.25×", "0.75×", "0.5×")
+        SPEED -> SpeedOption.PRESETS.filter { !it.second.isNone }.map { (name, o) -> "$name: ${o.label}" } +
+            listOf("2×", "1.5×", "0.5×", SPEED_CUSTOM)
         FRAME -> listOf("JPG", "PNG")
         MERGE -> if (kind == InputKind.AUDIO) listOf("MP3", "M4A") else listOf("MP4")
         CONVERT_IMAGE -> listOf("JPG", "PNG", "WEBP")
@@ -51,6 +53,7 @@ enum class ConvertOp(val label: String, val optionLabel: String?, vararg val kin
     val batchOk get() = this != TRIM && this != FRAME && this != MERGE
 
     companion object {
+        const val SPEED_CUSTOM = "Personalizar y escuchar…"
         const val CUT_EXACT = "Exacto"
         const val CUT_FAST = "Rápido, sin pérdida de calidad"
         const val ROT_RIGHT = "90° a la derecha"
@@ -95,7 +98,8 @@ data class ConvertRequest(
     val clipSec get() = if (input.durationSec > 0) max(0.02, endSec - startSec) else 0.0
     val isTrimmed get() = input.durationSec > 0 && (startSec > 0.005 || endSec < input.durationSec - 0.005)
     val allInputs get() = listOf(input) + extraInputs
-    val speedFactor get() = option.removeSuffix("×").toDoubleOrNull() ?: 1.0
+    val sound get() = SpeedOption.parse(option)
+    val speedFactor get() = sound.speed.toDouble()
 }
 
 enum class ConvertStatus(val isFinished: Boolean) {
@@ -172,7 +176,8 @@ object FFmpegArgs {
             ConvertOp.TRIM -> "_recorte"
             ConvertOp.MUTE -> "_sin_audio"
             ConvertOp.ROTATE -> "_rotado"
-            ConvertOp.SPEED -> "_x" + r.option.removeSuffix("×")
+            ConvertOp.SPEED -> "_x" + r.sound.speedLabel.removeSuffix("×") +
+                r.sound.pitch.roundToInt().let { if (it == 0) "" else String.format(Locale.US, "_tono%+d", it) }
             ConvertOp.FRAME -> "_foto_" + r.startSec.roundToInt() + "s"
             ConvertOp.MERGE -> "_unido"
             else -> if (r.isTrimmed) "_recorte" else ""
@@ -250,11 +255,12 @@ object FFmpegArgs {
             }
             ConvertOp.SPEED -> {
                 val f = String.format(Locale.US, "%.4f", r.speedFactor)
+                val sound = "aresample=48000," + EditorRenderer.soundFilter(r.sound.speed, r.sound.pitch).trimEnd(',').ifEmpty { "anull" }
                 if (r.input.kind == InputKind.AUDIO) {
-                    args += listOf("-vn", "-filter:a", "atempo=$f", "-map_metadata", "0")
+                    args += listOf("-vn", "-filter:a", sound, "-map_metadata", "0")
                     args += audioCodec(outputExtension(r).uppercase())
                 } else {
-                    args += listOf("-filter:v", "setpts=PTS/$f", "-filter:a", "atempo=$f") + h264(crf = 22) +
+                    args += listOf("-filter:v", "setpts=PTS/$f", "-filter:a", sound) + h264(crf = 22) +
                         listOf("-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart")
                 }
             }

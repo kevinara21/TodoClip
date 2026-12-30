@@ -41,6 +41,7 @@ import com.example.universalmediainstaller.databinding.FragmentEditorBinding
 import com.example.universalmediainstaller.editor.EditorViewModel.Place
 import com.example.universalmediainstaller.player.PlayerActivity
 import com.example.universalmediainstaller.ui.ShareSheet
+import com.example.universalmediainstaller.ui.SpeedDialog
 import com.example.universalmediainstaller.ui.setOptions
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -198,7 +199,7 @@ class EditorFragment : Fragment(), TimelineView.Listener, StageView.Listener {
     /** While its player gets ready, or when there are too many: the closest thumbnail. */
     private fun stillOf(l: Layer): android.graphics.Bitmap? {
         val v = vm.visuals[l.mediaId]?.takeIf { it.thumbs.isNotEmpty() } ?: return null
-        return v.thumbs[((l.inMs + vm.positionMs - l.startMs) / v.thumbStepMs).toInt().coerceIn(v.thumbs.indices)]
+        return v.thumbs[(l.asClip().local(vm.positionMs) / v.thumbStepMs).toInt().coerceIn(v.thumbs.indices)]
     }
 
     // ------------------------------------------------------------------ player
@@ -228,12 +229,32 @@ class EditorFragment : Fragment(), TimelineView.Listener, StageView.Listener {
         player = p
         layerPlayers = LayerPlayers(requireContext(), b.layerVideos) { _binding?.stage?.invalidate() }
         b.preview.player = p.main
+        watchPictures()
         playing = null
         showProject(vm.ui.value.project)
     }
 
+    /** The listener the player put on the video view. */
+    private var pictureListener: TextureView.SurfaceTextureListener? = null
+
+    /** Tells the stage when the video shows a new picture, so effects are only prepared then. */
+    private fun watchPictures() {
+        val v = b.preview.videoSurfaceView as? TextureView ?: return
+        val inner = v.surfaceTextureListener ?: return
+        pictureListener = inner
+        v.surfaceTextureListener = object : TextureView.SurfaceTextureListener by inner {
+            override fun onSurfaceTextureUpdated(s: android.graphics.SurfaceTexture) {
+                inner.onSurfaceTextureUpdated(s)
+                _binding?.stage?.onVideoFrame()
+            }
+        }
+    }
+
     private fun closePlayer() {
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        // Give the video view back as the player left it, or it would not let it go.
+        (_binding?.preview?.videoSurfaceView as? TextureView)?.let { v -> pictureListener?.let { v.surfaceTextureListener = it } }
+        pictureListener = null
         _binding?.preview?.player = null
         // Forget it first: its last events must not move the playhead.
         val old = player
@@ -363,6 +384,7 @@ class EditorFragment : Fragment(), TimelineView.Listener, StageView.Listener {
         b.btnSilence.isEnabled = !p.isEmpty
         b.btnGaps.isVisible = nothing && p.overlay.isNotEmpty() && p.hasAudioGaps
         b.btnVolume.isVisible = p.volumeOf(ui.selected) != null
+        b.btnSpeed.isVisible = speedTarget() != null
         b.btnExtract.isVisible = p.canExtractAudio(ui.selected)
         b.btnEditLayer.isVisible = layer != null && layer.kind != LayerKind.IMAGE && !layer.kind.isMedia
         b.btnFront.isVisible = layer != null && layer.kind != LayerKind.AUDIO && p.layers.size > 1
@@ -447,7 +469,8 @@ class EditorFragment : Fragment(), TimelineView.Listener, StageView.Listener {
             if (posedNow() != null) vm.edit { it.toggleKey(id, vm.positionMs) }
         })
         b.btnCurve.setOnClickListener { chooseCurve() }
-        b.btnTransform.setOnClickListener { chooseTransform() }
+        b.btnTransform.setOnClickListener { transformMenu(it) }
+        b.btnSpeed.setOnClickListener { chooseSpeed() }
         b.btnVolume.setOnClickListener { chooseVolume() }
         b.btnSilence.setOnClickListener { chooseSilences() }
         b.btnExtract.setOnClickListener(onSelected { id ->
@@ -673,6 +696,39 @@ class EditorFragment : Fragment(), TimelineView.Listener, StageView.Listener {
         }
     }
 
+    private fun transformMenu(anchor: View) {
+        player?.pause()
+        val id = vm.ui.value.selected ?: return
+        val p = vm.ui.value.project
+        PopupMenu(requireContext(), anchor).apply {
+            fun item(name: Int, action: () -> Unit) { menu.add(name).setOnMenuItemClickListener { action(); true } }
+            item(R.string.editor_turn_right) { vm.edit { it.turn(id, 1) } }
+            item(R.string.editor_turn_left) { vm.edit { it.turn(id, -1) } }
+            item(R.string.editor_turn_half) { vm.edit { it.turn(id, 2) } }
+            item(R.string.editor_centre) { place(id, null) }
+            item(R.string.editor_fit) { place(id, false) }
+            item(R.string.editor_fill) { place(id, true) }
+            if (p.isMain(id)) {
+                val (w, h) = p.frameSize()
+                item(if (w >= h) R.string.editor_frame_tall else R.string.editor_frame_wide) { vm.edit { it.turnFrame() } }
+            }
+            item(R.string.editor_transform_more) { chooseTransform() }
+        }.show()
+    }
+
+    /** Puts the item in the middle; [fill] null keeps its size, false makes it fit in the frame and true cover it. */
+    private fun place(id: Long, fill: Boolean?) {
+        val p = vm.ui.value.project
+        val ms = vm.positionMs
+        val pose = (posedNow() ?: return).poseAt(ms)
+        val scale = if (fill == null) pose.scale else p.clip(id)?.let { p.fitScale(it, pose.rotation, fill) } ?: run {
+            val (w, h) = b.stage.sizeOf(id) ?: return
+            val side = min(b.stage.width, b.stage.height).toFloat()
+            fitScale(w, h, pose.rotation, b.stage.width / side, b.stage.height / side, fill)
+        }
+        savePose(id, ms, pose.copy(x = 0.5f, y = 0.5f, scale = scale))
+    }
+
     private fun chooseTransform() {
         val d = DialogTransformBinding.inflate(layoutInflater)
         adjustPose(R.string.editor_transform, d.root, listOf(
@@ -845,6 +901,27 @@ class EditorFragment : Fragment(), TimelineView.Listener, StageView.Listener {
 
     // ------------------------------------------------------------------ sound
 
+    /** The selected item or, when there is only sound, what is under the playhead. */
+    private fun speedTarget(): Long? {
+        val ui = vm.ui.value
+        val id = ui.selected ?: if (ui.project.hasVideo) null else ui.project.mainClipAt(vm.positionMs)?.id
+        return id?.takeIf { ui.project.speedOf(it) != null }
+    }
+
+    private fun chooseSpeed() {
+        player?.pause()
+        val id = speedTarget() ?: return
+        val p = vm.ui.value.project
+        val (speed, pitch) = p.speedOf(id) ?: return
+        val m = p.mediaOf(id) ?: return
+        val c = p.clip(id) ?: p.layer(id)?.asClip() ?: return
+        SpeedDialog.show(
+            layoutInflater,
+            SpeedDialog.Source(Uri.fromFile(java.io.File(m.path)), c.inMs, c.outMs, m.hasAudio, c.local(vm.positionMs.coerceIn(c.startMs, c.endMs - 1))),
+            speed, pitch
+        ) { s, t -> vm.edit { it.setSpeed(id, s, t) } }
+    }
+
     private fun chooseVolume() {
         val id = vm.ui.value.selected ?: return
         val volume = vm.ui.value.project.volumeOf(id) ?: return
@@ -875,7 +952,7 @@ class EditorFragment : Fragment(), TimelineView.Listener, StageView.Listener {
             .show()
         fun refresh() {
             found = vm.findSound(clips, d.levelSlider.value, (d.lengthSlider.value * 1000).toLong())
-            val removed = found.entries.sumOf { (c, keep) -> c.durationMs - keep.sumOf { it.last - it.first } }
+            val removed = found.entries.sumOf { (c, keep) -> playTime(c.fileMs - keep.sumOf { it.last - it.first }, c.speed) }
             d.silenceResult.text = if (found.isEmpty()) getString(R.string.editor_silence_none)
             else getString(R.string.editor_silence_found, String.format(Locale.US, "%.1f", removed / 1000f))
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = found.isNotEmpty()

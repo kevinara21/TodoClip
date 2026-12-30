@@ -8,6 +8,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -28,7 +29,13 @@ import kotlin.math.min
 class EditorPlayer(ctx: Context, private val onPlayingChanged: (Boolean) -> Unit, private val onError: () -> Unit) {
 
     /** A stretch of a track; [clip] is null for a gap. */
-    private class Piece(val startMs: Long, val durationMs: Long, val clip: Clip?, val pictureMs: Long)
+    private class Piece(val startMs: Long, val durationMs: Long, val clip: Clip?, val pictureMs: Long) {
+        /** The players count time of the file. */
+        private val speed get() = clip?.speed ?: 1f
+        fun played(fileMs: Long) = playTime(fileMs, speed)
+        fun inFile(ms: Long) = fileTime(ms, speed)
+        val parameters get() = parametersOf(speed, clip?.pitch ?: 0f)
+    }
 
     private val sources = DefaultMediaSourceFactory(ctx, DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true))
     private var mainPieces: List<Piece> = emptyList()
@@ -115,7 +122,7 @@ class EditorPlayer(ctx: Context, private val onPlayingChanged: (Boolean) -> Unit
         held?.let { return it }
         if (main.playbackState == Player.STATE_ENDED) return durationMs
         val piece = mainPieces.getOrNull(main.currentMediaItemIndex) ?: return 0L
-        return piece.startMs + main.currentPosition.coerceIn(0L, piece.durationMs)
+        return piece.startMs + piece.played(main.currentPosition).coerceIn(0L, piece.durationMs)
     }
 
     /** [exact] false jumps to the nearest key frame, fast enough to follow a finger. */
@@ -135,7 +142,9 @@ class EditorPlayer(ctx: Context, private val onPlayingChanged: (Boolean) -> Unit
         // The player shows the first picture at or after the place asked for: ask a little earlier
         // to get the one that is on screen then, and to still see the last one at the end.
         val before = if (player === main) piece.pictureMs - 3 else 0L
-        player.seekTo(i, (min(ms - piece.startMs, piece.durationMs - before / 2) - before).coerceIn(0L, piece.durationMs))
+        val length = piece.inFile(piece.durationMs)
+        player.seekTo(i, (min(piece.inFile(ms - piece.startMs), length - before / 2) - before).coerceIn(0L, length))
+        applyParameters(player, piece)
     }
 
     fun toggle() {
@@ -165,16 +174,29 @@ class EditorPlayer(ctx: Context, private val onPlayingChanged: (Boolean) -> Unit
         val now = SystemClock.elapsedRealtime()
         if (!force) {
             if (want >= end || now - lastFixAt < 1500) return
-            val at = (piece?.startMs ?: 0L) + overlay.currentPosition
+            val at = (piece?.startMs ?: 0L) + (piece?.played(overlay.currentPosition) ?: 0L)
             if (abs(at - want) < 150) return
         }
         lastFixAt = now
         seekTrack(overlay, overlayPieces, want)
     }
 
+    /** Volume, speed and tone of the piece each player is on. */
     private fun applyVolumes() {
-        main.volume = mainPieces.getOrNull(main.currentMediaItemIndex)?.clip?.volume ?: 1f
-        overlay.volume = overlayPieces.getOrNull(overlay.currentMediaItemIndex)?.clip?.volume ?: 1f
+        for ((player, pieces) in listOf(main to mainPieces, overlay to overlayPieces)) {
+            val piece = pieces.getOrNull(player.currentMediaItemIndex)
+            player.volume = piece?.clip?.volume ?: 1f
+            if (piece != null) applyParameters(player, piece)
+        }
+    }
+
+    private fun applyParameters(player: ExoPlayer, piece: Piece) {
+        val wanted = piece.parameters
+        if (player.playbackParameters != wanted) player.playbackParameters = wanted
+    }
+
+    companion object {
+        fun parametersOf(speed: Float, pitch: Float) = PlaybackParameters(speed, pitchFactor(pitch).toFloat())
     }
 
     fun release() {

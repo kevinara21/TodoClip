@@ -32,6 +32,7 @@ import com.example.universalmediainstaller.convert.ConvertStatus
 import com.example.universalmediainstaller.convert.FFmpegArgs
 import com.example.universalmediainstaller.convert.InputInfo
 import com.example.universalmediainstaller.convert.InputKind
+import com.example.universalmediainstaller.convert.SpeedOption
 import com.example.universalmediainstaller.databinding.FragmentConvertBinding
 import com.example.universalmediainstaller.pdf.PdfActivity
 import com.example.universalmediainstaller.player.PlayerActivity
@@ -75,7 +76,8 @@ class ConvertFragment : Fragment() {
         b.pdfCard.setOnClickListener { startActivity(PdfActivity.intent(requireContext())) }
         b.opDropdown.setOnItemClickListener { _, _, position, _ -> selectOp(ops[position]) }
         b.optionDropdown.setOnItemClickListener { _, _, position, _ ->
-            option = options.getOrNull(position) ?: ""
+            val picked = options.getOrNull(position) ?: ""
+            if (picked == ConvertOp.SPEED_CUSTOM) chooseSpeed() else option = picked
             refreshHint()
         }
         setupTrim()
@@ -282,6 +284,25 @@ class ConvertFragment : Fragment() {
         refreshHint()
     }
 
+    /** Any speed and tone, heard on the chosen stretch of the file. */
+    private fun chooseSpeed() {
+        // It is not an option by itself: until something is saved, the last one stays.
+        b.optionDropdown.setText(option, false)
+        val info = input ?: return
+        closePreview()
+        val (start, end) = trimRange()
+        val now = SpeedOption.parse(option)
+        SpeedDialog.show(
+            layoutInflater, SpeedDialog.Source(info.uri, (start * 1000).toLong(), (end * 1000).toLong().coerceAtLeast(1), true), now.speed, now.pitch,
+            onClosed = { if (_binding != null && b.trimSection.isVisible) openPreview() }
+        ) { speed, pitch ->
+            if (_binding == null) return@show
+            option = SpeedOption(speed, pitch).label
+            b.optionDropdown.setText(option, false)
+            refreshHint()
+        }
+    }
+
     private fun trimRange(): Pair<Double, Double> {
         val info = input ?: return 0.0 to 0.0
         if (!b.trimSection.isVisible) return 0.0 to info.durationSec
@@ -454,7 +475,7 @@ class ConvertFragment : Fragment() {
             op == ConvertOp.TRIM -> getString(if (option == ConvertOp.CUT_FAST) R.string.convert_trim_hint else R.string.convert_trim_exact_hint)
             op == ConvertOp.MUTE -> getString(R.string.convert_mute_hint)
             op == ConvertOp.FRAME -> getString(R.string.convert_frame_hint)
-            op == ConvertOp.SPEED && info.kind == InputKind.VIDEO -> getString(R.string.convert_speed_hint)
+            op == ConvertOp.SPEED -> getString(R.string.convert_speed_hint)
             op == ConvertOp.CONVERT_VIDEO && option == "MKV" -> getString(R.string.convert_mkv_hint)
             op == ConvertOp.MAKE_GIF && info.durationSec > 20 -> getString(R.string.convert_gif_hint)
             else -> null

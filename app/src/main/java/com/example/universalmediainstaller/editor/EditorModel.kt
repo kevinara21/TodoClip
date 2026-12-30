@@ -32,17 +32,41 @@ data class Clip(
     /** Place in the frame, for videos. Keyframes use the file's time, so cutting the clip never moves them. */
     override val base: Pose = Pose(),
     override val keys: List<PoseKey> = emptyList(),
-    override val mask: Mask? = null
+    override val mask: Mask? = null,
+    /** 0.5 is half as fast. The sound keeps its tone, which [pitch] changes, in semitones. */
+    val speed: Float = 1f,
+    val pitch: Float = 0f,
+    /** Exact time on the timeline when [speed] is not 1, as it may not match whole milliseconds of the file; 0 to work it out. */
+    val lengthMs: Long = 0
 ) : Posed<Clip> {
-    override fun local(ms: Long) = ms - startMs + inMs
+    override fun local(ms: Long) = inMs + fileTime(ms - startMs, speed)
+    /** The opposite of [local]: when a moment of the file is played. */
+    fun timeOf(fileMs: Long) = startMs + playTime(fileMs - inMs, speed)
     override fun withMotion(base: Pose, keys: List<PoseKey>) = copy(base = base, keys = keys)
     val isPosed get() = keys.isNotEmpty() || base != Pose() || mask != null
     /** Without its movement, for whoever only cares about cuts and sound. */
     val plain get() = if (isPosed) copy(base = Pose(), keys = emptyList(), mask = null) else this
 
-    val durationMs get() = outMs - inMs
+    val durationMs get() = if (lengthMs > 0) lengthMs else playTime(fileMs, speed)
     val endMs get() = startMs + durationMs
+    /** How much of the file it plays. */
+    val fileMs get() = outMs - inMs
+
+    /** Another stretch of the same file, that lasts [lengthMs]. */
+    fun part(inMs: Long, outMs: Long, startMs: Long, lengthMs: Long) =
+        copy(inMs = inMs, outMs = outMs, startMs = startMs, lengthMs = if (speed == 1f) 0 else lengthMs)
 }
+
+const val MIN_SPEED = 0.5f
+const val MAX_SPEED = 2f
+const val MAX_PITCH = 12f
+
+/** Time of the file that goes by in [ms] of the timeline. */
+fun fileTime(ms: Long, speed: Float) = if (speed == 1f) ms else Math.round(ms * speed.toDouble())
+/** Time of the timeline that [ms] of the file take. */
+fun playTime(ms: Long, speed: Float) = if (speed == 1f) ms else Math.round(ms / speed.toDouble())
+/** How much higher the frequencies are after going up [semitones]. */
+fun pitchFactor(semitones: Float) = Math.pow(2.0, semitones / 12.0)
 
 /**
  * The timeline. The main track has no gaps: it is the video track, or the audio track when
@@ -56,7 +80,9 @@ data class EditorProject(
     /** Text, pictures and shapes over the video; the last one is on top. */
     val layers: List<Layer> = emptyList(),
     /** Pictures per second of the result. Everything on the timeline starts and ends on one of them. */
-    val fps: Int = 30
+    val fps: Int = 30,
+    /** The frame has the first video's shape turned on its side: a wide one becomes tall. */
+    val turned: Boolean = false
 ) {
     /** Start of picture [n]. Rounded up, like the export does, so it never falls on the one before. */
     fun msOf(n: Long) = -Math.floorDiv(-n * 1000, fps.toLong())
@@ -106,9 +132,11 @@ data class EditorProject(
     private fun place(c: Clip, atMs: Long): Clip {
         val first = frameOf(atMs)
         var last = max(frameOf(atMs + c.durationMs), first + 1)
-        val left = (media[c.mediaId]?.durationMs ?: Long.MAX_VALUE / 4) - c.inMs
-        if (msOf(last) - atMs > left && last - 1 > first) last--
-        return c.copy(startMs = atMs, outMs = c.inMs + msOf(last) - atMs)
+        val total = media[c.mediaId]?.durationMs ?: Long.MAX_VALUE / 4
+        if (msOf(last) - atMs > playTime(total - c.inMs, c.speed) && last - 1 > first) last--
+        val length = msOf(last) - atMs
+        val end = c.inMs + fileTime(length, c.speed)
+        return c.part(c.inMs, if (c.speed == 1f) end else min(end, max(total, c.inMs + 1)), atMs, length)
     }
 
     private fun pack(clips: List<Clip>): List<Clip> {
@@ -177,7 +205,7 @@ data class EditorProject(
         return if (audio.none { it.startMs < sound.endMs && it.endMs > sound.startMs }) muted.copy(audio = audio + sound).normalized()
         else muted.copy(layers = muted.layers + Layer(
             sound.id, LayerKind.AUDIO, sound.startMs, sound.durationMs, enter = Motion.NONE, exit = Motion.NONE,
-            mediaId = sound.mediaId, inMs = sound.inMs, volume = volume
+            mediaId = sound.mediaId, inMs = sound.inMs, volume = volume, speed = sound.speed, pitch = sound.pitch
         ))
     }
 
@@ -193,7 +221,7 @@ data class EditorProject(
         val c = clip(id)
         val all = when {
             l != null -> of(l.startMs, l.endMs, l.keys.map { l.startMs + it.atMs })
-            c != null -> of(c.startMs, c.endMs, c.keys.map { c.startMs + it.atMs - c.inMs })
+            c != null -> of(c.startMs, c.endMs, c.keys.map { c.timeOf(it.atMs) })
             else -> (video + audio).flatMap { listOf(it.startMs, it.endMs) } + layers.flatMap { listOf(it.startMs, it.endMs) } + durationMs
         }
         return all.filter { it in 0..durationMs }.distinct().sorted()
@@ -213,6 +241,84 @@ data class EditorProject(
 
     private fun changePosed(id: Long, onLayer: (Layer) -> Layer, onClip: (Clip) -> Clip) =
         if (layer(id) != null) updateLayer(id, onLayer) else copy(video = video.map { if (it.id == id) onClip(it) else it })
+
+    // ---- turning and centring
+
+    /** Size of the frame at its original resolution. */
+    fun frameSize(): Pair<Int, Int> {
+        val first = mediaOf(video.first())
+        val w = if (first.width > 0) first.width else 1280
+        val h = if (first.height > 0) first.height else 720
+        return if (turned) h to w else w to h
+    }
+
+    /** Size at scale 1 of a clip of the video track, in the units of [frameSize]. */
+    private fun shownSize(c: Clip): Pair<Float, Float> {
+        val (w, h) = frameSize()
+        val m = mediaOf(c)
+        val mw = if (m.width > 0) m.width.toFloat() else w.toFloat()
+        val mh = if (m.height > 0) m.height.toFloat() else h.toFloat()
+        val fit = min(w / mw, h / mh)
+        return mw * fit to mh * fit
+    }
+
+    /** Scale that makes a clip turned by [rotation] fit in the frame, or cover it when [fill]. */
+    fun fitScale(c: Clip, rotation: Float, fill: Boolean = false): Float {
+        val (w, h) = frameSize()
+        val (sw, sh) = shownSize(c)
+        return fitScale(sw, sh, rotation, w.toFloat(), h.toFloat(), fill)
+    }
+
+    /**
+     * Turns an item [quarters] times 90° clockwise, with all its keyframes. A clip of the video
+     * track keeps fitting in the frame and, when it is the only one, the frame turns with it.
+     */
+    fun turn(id: Long, quarters: Int): EditorProject {
+        layer(id)?.let { l -> return updateLayer(id) { l.turned(quarters) { it.scale } } }
+        val c = video.firstOrNull { it.id == id } ?: return this
+        val after = if (video.size == 1 && quarters % 2 != 0) copy(turned = !turned) else this
+        val now = after.video.first { it.id == id }
+        return after.copy(video = after.video.map { v ->
+            if (v.id != id) v else now.turned(quarters) { p -> p.scale * after.fitScale(now, p.rotation + 90 * quarters) / fitScale(c, p.rotation) }
+        })
+    }
+
+    /** Swaps the width and height of the frame. What filled it before does so again. */
+    fun turnFrame(): EditorProject {
+        if (!hasVideo) return this
+        val after = copy(turned = !turned)
+        return after.copy(video = after.video.map { v ->
+            v.turned(0) { p -> p.scale * after.fitScale(v, p.rotation) / fitScale(v, p.rotation) }
+        })
+    }
+
+    private fun <T> Posed<T>.turned(quarters: Int, scale: (Pose) -> Float): T {
+        // Everything moves by the same whole turns, so animated turns keep their direction.
+        val from = (keys.firstOrNull()?.pose ?: base).rotation + 90 * quarters
+        val turns = Math.floor((from + 180.0 - 0.01) / 360).toInt()
+        fun Pose.next() = copy(rotation = rotation + 90 * quarters - 360 * turns, scale = scale(this))
+        return withMotion(base.next(), keys.map { it.copy(pose = it.pose.next()) })
+    }
+
+    // ---- speed and tone
+
+    fun speedOf(id: Long?): Pair<Float, Float>? =
+        clip(id)?.let { it.speed to it.pitch } ?: layer(id)?.takeIf { it.kind.isMedia }?.let { it.speed to it.pitch }
+
+    /** Plays the same stretch of the file at another [speed] and [pitch]; it gets longer or shorter on the timeline. */
+    fun setSpeed(id: Long, speed: Float, pitch: Float): EditorProject {
+        val s = speed.coerceIn(MIN_SPEED, MAX_SPEED)
+        val t = pitch.coerceIn(-MAX_PITCH, MAX_PITCH)
+        val l = layer(id) ?: return replace(id) {
+            listOf(if (it.speed == s) it.copy(pitch = t) else it.copy(speed = s, pitch = t, lengthMs = 0))
+        }
+        if (!l.kind.isMedia) return this
+        if (l.speed == s) return updateLayer(id) { it.copy(pitch = t) }
+        val length = playTime(fileTime(l.durationMs, l.speed), s)
+        // Its keyframes stay on the same pictures.
+        val keys = l.keys.map { it.copy(atMs = playTime(fileTime(it.atMs, l.speed), s)) }
+        return updateLayer(id) { onGrid(it.copy(speed = s, pitch = t, keys = keys), it.startMs, it.startMs + length) }
+    }
 
     // ---- layers
 
@@ -237,8 +343,8 @@ data class EditorProject(
         val m = media[l.mediaId]
         if (m != null) {
             // It cannot show more than the file has.
-            start = max(start, l.startMs - l.inMs)
-            end = min(end, l.startMs - l.inMs + m.durationMs)
+            start = max(start, l.startMs - playTime(l.inMs, l.speed))
+            end = min(end, l.startMs + playTime(m.durationMs - l.inMs, l.speed))
         }
         cut(l, onGrid(l, start, end))
     }
@@ -247,7 +353,7 @@ data class EditorProject(
     private fun cut(from: Layer, to: Layer): Layer {
         val moved = to.startMs - from.startMs
         return to.copy(
-            inMs = if (from.kind.isMedia) max(0L, from.inMs + moved) else 0L,
+            inMs = if (from.kind.isMedia) max(0L, from.inMs + fileTime(moved, from.speed)) else 0L,
             keys = from.keys.map { it.copy(atMs = it.atMs - moved) }
         )
     }
@@ -286,28 +392,29 @@ data class EditorProject(
             return copy(layers = layers.flatMap { if (it.id == id) listOf(first, second) else listOf(it) })
         }
         return replace(id) { c ->
-            val cut = c.inMs + (atMs - c.startMs)
-            listOf(c.copy(outMs = cut), c.copy(id = newId, inMs = cut, startMs = atMs))
+            val cut = c.local(atMs)
+            listOf(c.part(c.inMs, cut, c.startMs, atMs - c.startMs), c.part(cut, c.outMs, atMs, c.endMs - atMs).copy(id = newId))
         }
     }
 
-    /** Moves the edges of a clip. An audio clip over a video keeps its other edge where it was. */
+    /** Moves the edges of a clip, given in time of its file. An audio clip over a video keeps its other edge where it was. */
     fun trim(id: Long, newInMs: Long, newOutMs: Long): EditorProject {
         val c = clip(id) ?: return this
         val total = mediaOf(c).durationMs
         // Whole pictures on the timeline.
-        val wantedIn = c.inMs + snap(c.startMs + newInMs - c.inMs) - c.startMs
-        val wantedOut = c.outMs + snap(c.endMs + newOutMs - c.outMs) - c.endMs
-        var start = wantedIn.coerceIn(0L, max(0L, c.outMs - frameMs))
-        val end = wantedOut.coerceIn(min(start + frameMs, total), total)
+        val picture = fileTime(frameMs, c.speed)
+        val wantedIn = c.inMs + fileTime(snap(c.startMs + playTime(newInMs - c.inMs, c.speed)) - c.startMs, c.speed)
+        val wantedOut = c.outMs + fileTime(snap(c.endMs + playTime(newOutMs - c.outMs, c.speed)) - c.endMs, c.speed)
+        var start = wantedIn.coerceIn(0L, max(0L, c.outMs - picture))
+        val end = wantedOut.coerceIn(min(start + picture, total), total)
         val floating = !isMain(id)
         if (floating) {
             // Growing to the left stops at the previous clip.
             val room = c.startMs - (audio.lastOrNull { it.endMs <= c.startMs && it.id != id }?.endMs ?: 0L)
-            start = max(start, c.inMs - room)
+            start = max(start, c.inMs - fileTime(room, c.speed))
         }
         return replace(id) {
-            listOf(it.copy(inMs = start, outMs = end, startMs = if (floating) it.startMs + (start - it.inMs) else it.startMs))
+            listOf(it.copy(inMs = start, outMs = end, startMs = if (floating) it.timeOf(start) else it.startMs, lengthMs = 0))
         }
     }
 
@@ -339,7 +446,7 @@ data class EditorProject(
         var newId = nextId()
         var at = c.startMs
         val pieces = ranges.mapIndexed { i, r ->
-            c.copy(id = if (i == 0) c.id else newId++, inMs = r.first, outMs = r.last, startMs = at).also { at = it.endMs }
+            c.copy(id = if (i == 0) c.id else newId++, inMs = r.first, outMs = r.last, startMs = at, lengthMs = 0).also { at = it.endMs }
         }
         val removed = c.durationMs - pieces.sumOf { it.durationMs }
         val shifted = if (isMain(id)) this else copy(
@@ -369,15 +476,25 @@ data class EditorProject(
         fun merged(clips: List<Clip>): List<Clip> = clips.fold(mutableListOf()) { out, c ->
             val p = out.lastOrNull()
             if (p != null && p.mediaId == c.mediaId && p.outMs == c.inMs && p.endMs == c.startMs && p.volume == c.volume &&
-                p.base == c.base && p.keys == c.keys && p.mask == c.mask
+                p.base == c.base && p.keys == c.keys && p.mask == c.mask && p.speed == c.speed && p.pitch == c.pitch
             ) {
-                out[out.lastIndex] = p.copy(outMs = c.outMs)
+                out[out.lastIndex] = p.part(p.inMs, c.outMs, p.startMs, p.durationMs + c.durationMs)
             } else {
                 out += c
             }
             out
         }
     }
+}
+
+/** Scale for a box of [w] by [h], turned by [rotation] degrees, to fit in a frame, or to cover it when [fill]. */
+fun fitScale(w: Float, h: Float, rotation: Float, frameW: Float, frameH: Float, fill: Boolean): Float {
+    val a = Math.toRadians(rotation.toDouble())
+    val c = abs(Math.cos(a)).toFloat()
+    val s = abs(Math.sin(a)).toFloat()
+    if (w <= 0f || h <= 0f) return 1f
+    return if (fill) max((frameW * c + frameH * s) / w, (frameW * s + frameH * c) / h)
+    else min(frameW / (w * c + h * s), frameH / (w * s + h * c))
 }
 
 /** Finds the parts of a clip that have sound, from the peaks drawn on the timeline. */

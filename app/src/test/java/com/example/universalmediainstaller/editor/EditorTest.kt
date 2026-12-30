@@ -1,5 +1,11 @@
 package com.example.universalmediainstaller.editor
 
+import com.example.universalmediainstaller.convert.ConvertOp
+import com.example.universalmediainstaller.convert.ConvertRequest
+import com.example.universalmediainstaller.convert.FFmpegArgs
+import com.example.universalmediainstaller.convert.InputInfo
+import com.example.universalmediainstaller.convert.InputKind
+import com.example.universalmediainstaller.convert.SpeedOption
 import com.example.universalmediainstaller.gallery.TikTokPhotos
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -174,6 +180,130 @@ class EditorTest {
         assertEquals(p.video[0].poseAt(4_000), t.video[0].poseAt(3_000))
         assertTrue(p.video[0].stretchAt(3_000) != null && p.video[0].stretchAt(8_000) == null)
         assertTrue(!p.toggleKey(id, 2_000).toggleKey(id, 6_000).video[0].keys.any())
+    }
+
+    @Test fun speedChangesTheLength() {
+        var p = EditorProject().addVideo(v1).addAudio(a1, 1_000)
+        val id = p.audio[0].id
+        p = p.setSpeed(id, 0.85f, -3f)
+        val c = p.audio[0]
+        assertTrue("${c.durationMs}", abs(c.durationMs - 4_000 / 0.85) <= p.frameMs)
+        assertEquals(p.snap(c.endMs), c.endMs)
+        // Rebuilding the positions, as when it is opened again, changes nothing.
+        assertEquals(p, p.closeMainGaps())
+        assertEquals(p.audio, p.copy(audio = p.audio.map { it.copy(lengthMs = 0) }).closeMainGaps().audio)
+        // Cutting it leaves both halves together, playing on from the same place.
+        val q = p.split(id, 3_000)
+        assertEquals(2, q.audio.size)
+        assertEquals(q.audio[0].endMs, q.audio[1].startMs)
+        assertEquals(q.audio[0].outMs, q.audio[1].inMs)
+        assertTrue(abs(q.audio[0].outMs - 1_700) <= 1)
+        assertEquals(1, EditorProject.merged(q.audio).size)
+        assertEquals(c.durationMs, EditorProject.merged(q.audio)[0].durationMs)
+        // An edge moves as much as the finger does on the timeline.
+        val t = p.trim(id, 850, c.outMs).audio[0]
+        assertTrue("${t.startMs}", abs(t.startMs - 2_000) <= p.frameMs)
+        assertTrue(abs(t.endMs - c.endMs) <= p.frameMs)
+        // Back to normal it is as it was.
+        assertEquals(EditorProject().addVideo(v1).addAudio(a1, 1_000).audio, p.setSpeed(id, 1f, 0f).trim(id, 0, 4_000).audio)
+        for (s in listOf(0.5f, 0.77f, 1.33f, 2f)) {
+            val r = EditorProject().addVideo(v1).addVideo(v2).let { it.setSpeed(it.video[0].id, s, 0f) }
+            assertEquals(r.video[0].endMs, r.video[1].startMs)
+            assertEquals(r, r.closeMainGaps())
+            assertTrue(r.video[0].outMs <= 10_000)
+            for (ms in listOf(400L, 1_000L)) assertTrue(abs(r.video[0].timeOf(r.video[0].local(ms)) - ms) <= 1)
+        }
+    }
+
+    @Test fun layersChangeSpeedToo() {
+        var p = EditorProject().addVideo(v1).addMediaLayer(a1, LayerKind.AUDIO, 0)
+        val id = p.layers[0].id
+        p = p.setSpeed(id, 2f, 5f)
+        assertEquals(2_000L, p.layers[0].durationMs)
+        assertEquals(4_000L, p.layers[0].asClip().outMs)
+        val q = p.split(id, 1_000)
+        assertEquals(2_000L, q.layers[1].inMs)
+        assertEquals(p.layers[0], p.setSpeed(id, 1f, 5f).setSpeed(id, 2f, 5f).layers[0])
+    }
+
+    @Test fun turningAndCentring() {
+        val p = EditorProject().addVideo(v1)
+        val id = p.video[0].id
+        // On its own the frame turns with it, and it still fills it.
+        val a = p.turn(id, 1)
+        assertEquals(360 to 640, a.frameSize())
+        near(90f, a.video[0].base.rotation)
+        near(640 / 360f, a.video[0].base.scale)
+        val again = a.turn(id, -1)
+        assertEquals(p.frameSize(), again.frameSize())
+        near(1f, again.video[0].base.scale); near(0f, again.video[0].base.rotation)
+        near(-90f, p.turn(id, 1).turn(id, 1).turn(id, 1).video[0].base.rotation)
+        near(180f, p.turn(id, 2).video[0].base.rotation); near(1f, p.turn(id, 2).video[0].base.scale)
+        // Next to another one the frame stays, and it shrinks to fit.
+        val two = p.addVideo(v2).turn(id, 1)
+        assertEquals(640 to 360, two.frameSize())
+        near(360 / 640f, two.video[0].base.scale)
+        assertEquals(Pose(), two.video[1].base)
+        near(640 / 360f, p.fitScale(p.video[0], 90f, fill = true))
+        near(1f, fitScale(100f, 50f, 45f, 150 / 1.41421356f, 150 / 1.41421356f, false))
+        // Every keyframe turns.
+        val k = p.toggleKey(id, 0).toggleKey(id, 1_000).turn(id, 1)
+        assertEquals(listOf(90f, 90f), k.video[0].keys.map { it.pose.rotation })
+        assertEquals(360 to 640, EditorRenderer.outputSize(a, 360))
+    }
+
+    /** How many times per second the sound goes up through zero. */
+    private fun frequency(f: File): Double {
+        val pcm = File(tmp.newFolder(), "f.pcm")
+        exec("ffmpeg", "-v", "error", "-ss", "0.5", "-t", "1", "-i", f.path, "-ac", "1", "-ar", "48000", "-f", "s16le", pcm.path)
+        val s = java.nio.ByteBuffer.wrap(pcm.readBytes()).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        val n = s.remaining()
+        return (1 until n).count { s[it - 1] < 0 && s[it] >= 0 } * 48000.0 / n
+    }
+
+    /** Off the phone there are no Uri, so it is made without one. */
+    private fun audioInfo(name: String, seconds: Double): InputInfo {
+        val unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)
+        val info = unsafe.javaClass.getMethod("allocateInstance", Class::class.java).invoke(unsafe, InputInfo::class.java) as InputInfo
+        for ((k, v) in mapOf("name" to name, "mime" to "audio/wav", "kind" to InputKind.AUDIO, "durationSec" to seconds)) {
+            InputInfo::class.java.getDeclaredField(k).apply { isAccessible = true }.set(info, v)
+        }
+        return info
+    }
+
+    @Test fun speedAndToneWithFfmpeg() {
+        assumeTrue(runCatching { ProcessBuilder("ffmpeg", "-version").start().waitFor() == 0 }.getOrDefault(false))
+        val d = tmp.newFolder(); val tone = File(d, "tone.wav"); val film = File(d, "film.mp4")
+        exec("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=f=1000:r=44100:d=4", tone.path)
+        val mT = EditorMedia("t", "t", tone.path, false, 4_000)
+        for ((speed, pitch) in listOf(0.85f to -3f, 0.85f to 0f, 1f to 5f, 0.5f to 12f, 2f to -12f)) {
+            val p = EditorProject().addAudio(mT, 0).let { it.setSpeed(it.audio[0].id, speed, pitch) }
+            val out = render(p, ExportFormat.WAV)
+            val seconds = probe(out, "a:0", "stream=duration").toDouble()
+            assertTrue("$speed $seconds", abs(seconds - 4 / speed) < 0.05)
+            val wanted = 1000 * pitchFactor(pitch)
+            assertTrue("$speed $pitch ${frequency(out)}", abs(frequency(out) / wanted - 1) < 0.01)
+            assertTrue(loudness(peaksOf(out), p.durationMs - 100) > 1_000)
+        }
+        // The same through the converter.
+        val request = ConvertRequest(audioInfo("t.wav", 4.0), ConvertOp.SPEED, "Slowed: 0.85× · −3 semitonos", 0.0, 4.0)
+        val made = File(d, "c.wav")
+        exec("ffmpeg", *FFmpegArgs.build(request, tone, made).toTypedArray())
+        assertTrue(abs(frequency(made) / (1000 * pitchFactor(-3f)) - 1) < 0.01)
+        assertEquals("t_x0.85_tono-3.wav", FFmpegArgs.outputName(request))
+        // A video at half speed lasts twice as long, and what follows it is not touched.
+        exec("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:s=320x180:r=30:d=2", "-f", "lavfi", "-i", "sine=d=2", "-pix_fmt", "yuv420p", film.path)
+        val mF = EditorMedia("f", "f", film.path, true, 2_000, 320, 180, true)
+        val v = EditorProject().addVideo(mF).addVideo(mF.copy(id = "g")).let { it.setSpeed(it.video[0].id, 0.5f, 0f) }
+        assertEquals(6_000L, v.durationMs)
+        assertEquals(180L, probe(render(v, ExportFormat.MP4), "v:0", "stream=nb_read_packets").toLong())
+    }
+
+    @Test fun speedOptions() {
+        for ((_, o) in SpeedOption.PRESETS) assertEquals(o, SpeedOption.parse(o.label))
+        assertEquals("0.85× · −3 semitonos", SpeedOption(0.85f, -3f).label)
+        assertEquals("1.5×", SpeedOption(1.5f, 0f).label)
+        assertEquals(SpeedOption(2f, 1f), SpeedOption.parse("2× · +1 semitono"))
     }
 
     @Test fun movingClipWithFfmpeg() {

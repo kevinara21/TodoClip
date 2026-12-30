@@ -56,9 +56,7 @@ object EditorRenderer {
     data class Plan(val steps: List<Step>, val lists: Map<File, String>)
 
     fun outputSize(project: EditorProject, shortSide: Int): Pair<Int, Int> {
-        val first = project.mediaOf(project.video.first())
-        val w = if (first.width > 0) first.width else 1280
-        val h = if (first.height > 0) first.height else 720
+        val (w, h) = project.frameSize()
         val scale = if (shortSide > 0) shortSide.toDouble() / min(w, h) else 1.0
         fun even(v: Double) = max(2, (v / 2).roundToInt() * 2)
         return even(w * scale) to even(h * scale)
@@ -210,10 +208,10 @@ object EditorRenderer {
             fun even(v: Float) = max(2, (v / 2).roundToInt() * 2)
             val w = even(if (l.aspect >= 1f) side else side * l.aspect)
             val h = even(if (l.aspect >= 1f) side / l.aspect else side)
-            val at = l.inMs + feed.timeOf(seen.first()) - l.startMs
+            val at = l.inMs + fileTime(feed.timeOf(seen.first()) - l.startMs, l.speed)
             val args = listOf("-v", "error", "-nostdin") + (if (at > 0) listOf("-ss", sec(at)) else emptyList()) + listOf(
-                "-t", sec(seen.size * 1000L / feed.fps + 200), "-i", m.path, "-map", "0:v:0", "-an", "-vf",
-                "fps=${feed.fps}:start_time=0,scale=$w:$h,setsar=1,format=rgba,tpad=stop=-1:stop_mode=clone,trim=end_frame=${seen.size}",
+                "-t", sec(fileTime(seen.size * 1000L / feed.fps, l.speed) + 200), "-i", m.path, "-map", "0:v:0", "-an", "-vf",
+                "${pace(l.speed)}fps=${feed.fps}:start_time=0,scale=$w:$h,setsar=1,format=rgba,tpad=stop=-1:stop_mode=clone,trim=end_frame=${seen.size}",
                 "-f", "rawvideo", "pipe:1"
             )
             LayerVideoFeed(l.id, args, w, h, feed.firstFrame + seen.first(), seen.size.toLong())
@@ -225,15 +223,35 @@ object EditorRenderer {
 
     /** Seeks before opening the file: fast, and exact because the piece is decoded again. */
     private fun input(m: EditorMedia, c: Clip, extraMs: Long) =
-        (if (c.inMs > 0) listOf("-ss", sec(c.inMs)) else emptyList()) + listOf("-t", sec(c.durationMs + extraMs), "-i", m.path)
+        (if (c.inMs > 0) listOf("-ss", sec(c.inMs)) else emptyList()) + listOf("-t", sec(c.fileMs + extraMs), "-i", m.path)
 
     private fun audioFilter(c: Clip, samples: Long): String {
         val vol = String.format(Locale.US, "%.3f", c.volume)
         val length = samples.toDouble() / RATE
         val fadeOut = String.format(Locale.US, "%.4f", max(0.0, length - FADE))
         // Tiny fades avoid a click where two pieces meet.
-        return "aresample=$RATE:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=$vol," +
+        return "aresample=$RATE:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo,${soundFilter(c.speed, c.pitch)}volume=$vol," +
             "apad,atrim=end_sample=$samples,afade=t=in:d=$FADE,afade=t=out:st=$fadeOut:d=$FADE"
+    }
+
+    /** Filter for the pictures of a clip at another speed; ends with a comma unless it is empty. */
+    private fun pace(speed: Float) = if (speed == 1f) "" else String.format(Locale.US, "setpts=PTS/%.4f,", speed)
+
+    /**
+     * Changes speed and tone, each on its own, of sound at [RATE]: played faster or slower both change
+     * together, and the length is then put right without touching the tone. Ends with a comma unless it is empty.
+     */
+    fun soundFilter(speed: Float, pitch: Float): String {
+        if (speed == 1f && pitch == 0f) return ""
+        val tone = pitchFactor(pitch)
+        val rate = (RATE * tone).roundToInt()
+        // Each step can only halve the speed.
+        var left = speed / (rate / RATE.toDouble())
+        val steps = StringBuilder()
+        if (pitch != 0f) steps.append("asetrate=$rate,aresample=$RATE,")
+        while (left < 0.5) { steps.append("atempo=0.5,"); left /= 0.5 }
+        if (kotlin.math.abs(left - 1) > 0.0001) steps.append(String.format(Locale.US, "atempo=%.6f,", left))
+        return steps.toString()
     }
 
     /** A clip that moves is decoded apart and drawn by the app, exactly like in the preview. */
@@ -250,7 +268,7 @@ object EditorRenderer {
         val ph = even(mh * fit * detail)
         val decode = listOf("-v", "error", "-nostdin") + input(m, c, 200) + listOf(
             "-map", "0:v:0", "-an", "-vf",
-            "fps=$fps:start_time=0,scale=$pw:$ph,setsar=1,format=rgba,tpad=stop=-1:stop_mode=clone,trim=end_frame=$frames",
+            "${pace(c.speed)}fps=$fps:start_time=0,scale=$pw:$ph,setsar=1,format=rgba,tpad=stop=-1:stop_mode=clone,trim=end_frame=$frames",
             "-f", "rawvideo", "pipe:1"
         )
         val feed = withVideos(OverlayFeed(from, frames, w, h, fps, PictureFeed(decode, pw, ph, (mw * fit).toFloat(), (mh * fit).toFloat(), c)), project)
@@ -286,7 +304,7 @@ object EditorRenderer {
     ): Step {
         val (w, h) = size
         val samples = frames * RATE / fps
-        val picture = "[0:v:0]fps=$fps:start_time=0,scale=$w:$h:force_original_aspect_ratio=decrease," +
+        val picture = "[0:v:0]${pace(c.speed)}fps=$fps:start_time=0,scale=$w:$h:force_original_aspect_ratio=decrease," +
             "pad=$w:$h:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,tpad=stop=-1:stop_mode=clone,trim=end_frame=$frames" +
             if (overlay == null) "[v]" else {
                 val offset = (overlay.firstFrame - frameAt(c.startMs, fps)).toDouble() / fps

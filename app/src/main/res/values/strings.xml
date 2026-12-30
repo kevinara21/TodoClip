@@ -182,7 +182,7 @@
     <string name="convert_merge_hint">Los archivos se unen en el orden de selección. Los videos se ajustan al tamaño del primero.</string>
     <string name="convert_batch_hint">La operación se aplica a todos los archivos, uno tras otro.</string>
     <string name="convert_mute_hint">Es inmediato y conserva la calidad.</string>
-    <string name="convert_speed_hint">El audio se ajusta a la nueva velocidad sin cambiar el tono.</string>
+    <string name="convert_speed_hint">La velocidad y el tono se ajustan por separado. Con «Personalizar y escuchar…» puede probar cualquier valor.</string>
     <string name="convert_batch_done">%1$d archivos guardados en la biblioteca</string>
     <string name="convert_batch_partial">Se convirtieron %1$d de %2$d archivos. Consulte el registro.</string>
     <string name="action_play">Reproducir</string>
@@ -319,7 +319,7 @@
         <item>#Convertir</item>
         <item>Conversión de videos, audios e imágenes, de forma individual o por lotes</item>
         <item>Recorte de precisión con vista previa y forma de onda</item>
-        <item>Extracción de audio, compresión, unión, rotación y cambio de velocidad</item>
+        <item>Extracción de audio, compresión, unión, rotación y cambio de velocidad y tono</item>
         <item>Creación de GIF, eliminación del sonido y extracción de imágenes de un video</item>
         <item>#PDF</item>
         <item>Organización de páginas mediante arrastre, con giro, eliminación y opción de deshacer</item>
@@ -330,6 +330,8 @@
         <item>#Editor</item>
         <item>Línea de tiempo con varios videos y audios, miniaturas y forma de onda</item>
         <item>División, recorte, duplicación, ajuste de volumen y eliminación de silencios</item>
+        <item>Velocidad y tono independientes, en semitonos, con escucha previa y estilos como Slowed o Nightcore</item>
+        <item>Giro de 90° en 90° o libre, centrado, ajuste al cuadro y cambio entre formato horizontal y vertical</item>
         <item>Varios proyectos con nombre, edición fotograma a fotograma y extracción de audio</item>
         <item>Capas de video, imagen, texto y formas, con animaciones de entrada, salida y continuas</item>
         <item>Keyframes de posición, tamaño, giro y opacidad, con curvas editables</item>
@@ -486,4 +488,24 @@
     <string name="to_pdf">Convertir a PDF</string>
     <string name="share_pdf">Compartir PDF mediante…</string>
     <string name="convert_clear">Quitar el archivo y comenzar de nuevo</string>
+    <string name="editor_speed">Velocidad y tono</string>
+    <string name="speed_preset">Estilo</string>
+    <string name="speed_custom">Personalizado</string>
+    <string name="speed_speed">Velocidad</string>
+    <string name="speed_pitch">Tono</string>
+    <string name="speed_listen">Escuchar</string>
+    <string name="speed_length">Duración: %1$s → %2$s</string>
+    <string name="speed_less">Reducir la velocidad</string>
+    <string name="speed_more">Aumentar la velocidad</string>
+    <string name="pitch_less">Bajar un semitono</string>
+    <string name="pitch_more">Subir un semitono</string>
+    <string name="editor_turn_right">Girar 90° a la derecha</string>
+    <string name="editor_turn_left">Girar 90° a la izquierda</string>
+    <string name="editor_turn_half">Girar 180°</string>
+    <string name="editor_centre">Centrar</string>
+    <string name="editor_fit">Ajustar al cuadro</string>
+    <string name="editor_fill">Llenar el cuadro</string>
+    <string name="editor_frame_tall">Cambiar el cuadro a vertical</string>
+    <string name="editor_frame_wide">Cambiar el cuadro a horizontal</string>
+    <string name="editor_transform_more">Ajuste manual: posición, tamaño y ángulo…</string>
 </resources>

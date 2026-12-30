@@ -6,7 +6,7 @@
 
 **Descargue, convierta y edite su contenido multimedia desde una sola aplicación.**
 
-Android 8.0 o posterior · Kotlin · Material Design 3 · Versión 4.1
+Android 8.0 o posterior · Kotlin · Material Design 3 · Versión 4.2
 
 </div>
 
@@ -58,6 +58,8 @@ TodoClip es una aplicación para Android que reúne en un mismo lugar las tareas
 - Capas de video, imagen, texto, formas y dibujo vectorial.
 - Animaciones, keyframes con curvas editables, efectos y máscaras.
 - Eliminación automática de silencios y extracción de audio.
+- Velocidad y tono independientes, en semitonos, con escucha previa y estilos como Slowed o Nightcore.
+- Giro de 90° en 90° o libre, centrado, ajuste al cuadro y formato horizontal o vertical.
 - Varios proyectos con nombre y exportación con resolución y FPS configurables.
 
 ### Biblioteca
